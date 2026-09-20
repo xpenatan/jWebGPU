@@ -73,6 +73,13 @@ public final class WGPUDeviceDescriptor extends NativeObject {
     @org.teavm.interop.Import(name = "n2466475263")
     public static native void internal_native_SetRequiredFeatures(long this_addr, long features_addr);
 
+    public void setDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback) {
+        internal_native_SetDeviceLostCallback(native_address, mode.getValue(), callback.native_address);
+    }
+
+    @org.teavm.interop.Import(name = "n3867245855")
+    public static native void internal_native_SetDeviceLostCallback(long this_addr, int mode, long callback_addr);
+
     public WGPUQueueDescriptor getDefaultQueue() {
         long addr = internal_native_GetDefaultQueue_addr(native_address);
         if (addr == 0)

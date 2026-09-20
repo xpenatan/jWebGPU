@@ -1,4 +1,5 @@
 import com.github.xpenatan.jParser.builder.tool.JParserSymbolNameMode
+import com.github.xpenatan.jParser.ffm.FFMCriticalMode
 import com.github.xpenatan.jParser.gradle.JParserNativeTargetVariantHooks
 import com.github.xpenatan.jParser.gradle.JParserTargetHooks
 import com.github.xpenatan.jParser.gradle.JParserTeaVMCConsumerHooks
@@ -223,6 +224,12 @@ jParser {
     ffmSymbolNameMode.set(JParserSymbolNameMode.OBFUSCATED)
     teaVMCSymbolNameMode.set(JParserSymbolNameMode.OBFUSCATED)
     ffmLogMethod.set(true)
+    ffmCriticalMethodListener { method ->
+        // Buffer creation can synchronously invoke a Java validation callback.
+        if (method.className == "WGPUDevice" && method.javaMethodName == "internal_native_CreateBuffer__0_addr") {
+            FFMCriticalMode.DISABLE
+        } else null
+    }
     jniCppStandard.set("c++17")
     ffmCppStandard.set("c++17")
     teaVMCCppStandard.set("c++17")

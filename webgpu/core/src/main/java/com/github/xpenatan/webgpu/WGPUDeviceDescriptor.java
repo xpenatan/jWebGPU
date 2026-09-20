@@ -41,6 +41,9 @@ public final class WGPUDeviceDescriptor extends NativeObject {
     public void setRequiredFeatures(WGPUVectorFeatureName features) {
     }
 
+    public void setDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback) {
+    }
+
     public WGPUQueueDescriptor getDefaultQueue() {
         return null;
     }

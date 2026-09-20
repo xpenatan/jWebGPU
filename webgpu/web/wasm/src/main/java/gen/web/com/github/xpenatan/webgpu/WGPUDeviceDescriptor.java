@@ -73,6 +73,13 @@ public final class WGPUDeviceDescriptor extends NativeObject {
     @org.teavm.jso.JSBody(params = {"this_addr", "features_addr"}, script = "var jsObj = jWebGPU.wrapPointer(this_addr, jWebGPU.WGPUDeviceDescriptor);jsObj.SetRequiredFeatures(features_addr);")
     public static native void internal_native_SetRequiredFeatures(int this_addr, int features_addr);
 
+    public void setDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback) {
+        internal_native_SetDeviceLostCallback(native_address, mode.getValue(), callback.native_address);
+    }
+
+    @org.teavm.jso.JSBody(params = {"this_addr", "mode", "callback_addr"}, script = "var jsObj = jWebGPU.wrapPointer(this_addr, jWebGPU.WGPUDeviceDescriptor);jsObj.SetDeviceLostCallback(mode, callback_addr);")
+    public static native void internal_native_SetDeviceLostCallback(int this_addr, int mode, int callback_addr);
+
     public WGPUQueueDescriptor getDefaultQueue() {
         int addr = internal_native_GetDefaultQueue_addr(native_address);
         if (addr == 0)

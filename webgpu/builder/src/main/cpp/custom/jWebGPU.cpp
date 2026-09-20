@@ -3080,6 +3080,18 @@ void JGPU::WGPUDeviceDescriptor::SetRequiredFeatures(JGPU::WGPUVectorFeatureName
     }
 }
 
+void JGPU::WGPUDeviceDescriptor::SetDeviceLostCallback(WGPUCallbackMode mode, JGPU::WGPUDeviceLostCallback* callback) {
+    auto& info = Get().deviceLostCallbackInfo;
+    info = {};
+    if (callback == nullptr) return;
+    info.mode = mode;
+    info.callback = [](const ::WGPUDevice*, WGPUDeviceLostReason reason, ::WGPUStringView message, void* userdata, void*) {
+        auto* target = static_cast<JGPU::WGPUDeviceLostCallback*>(userdata);
+        target->OnCallback(reason, JGPU::WGPUStringView(message).GetString().c_str());
+    };
+    info.userdata1 = callback;
+}
+
 JGPU::WGPUQueueDescriptor* JGPU::WGPUDeviceDescriptor::GetDefaultQueue() {
     defaultQueue.Set(&Get().defaultQueue);
     return &defaultQueue;
@@ -4107,7 +4119,7 @@ void JGPU::WGPUAdapter::RequestDevice(JGPU::WGPUDeviceDescriptor* descriptor, WG
     };
     callbackInfo.userdata1 = reinterpret_cast<void*>(callback);
     callbackInfo.userdata2 = NULL;
-    const ::WGPUDeviceDescriptor* desc = reinterpret_cast<::WGPUDeviceDescriptor const*>(descriptor);
+    const ::WGPUDeviceDescriptor* desc = &descriptor->Get();
     auto result = wgpuAdapterRequestDevice(Get(), desc, callbackInfo);
 }
 

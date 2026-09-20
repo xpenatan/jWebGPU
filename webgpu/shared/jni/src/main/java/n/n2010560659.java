@@ -22,6 +22,8 @@ final public class n2010560659 {
 
     public static native void n2466475263(long this_addr, long features_addr);
 
+    public static native void n3867245855(long this_addr, int mode, long callback_addr);
+
     public static native long n3773143871(long this_addr);
 
     public static native long n3498391584();

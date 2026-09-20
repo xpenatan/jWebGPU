@@ -10,7 +10,12 @@ import com.github.xpenatan.jParser.api.NativeEnum;
 
 public enum WGPUDeviceLostReason implements NativeEnum<WGPUDeviceLostReason> {
 
-    CUSTOM(0), Unknown(WGPUDeviceLostReason_Unknown_NATIVE()), Destroyed(WGPUDeviceLostReason_Destroyed_NATIVE()), FailedCreation(WGPUDeviceLostReason_FailedCreation_NATIVE()), Force32(WGPUDeviceLostReason_Force32_NATIVE());
+    CUSTOM(0),
+    Unknown(WGPUDeviceLostReason_Unknown_NATIVE()),
+    Destroyed(WGPUDeviceLostReason_Destroyed_NATIVE()),
+    CallbackCancelled(WGPUDeviceLostReason_CallbackCancelled_NATIVE()),
+    FailedCreation(WGPUDeviceLostReason_FailedCreation_NATIVE()),
+    Force32(WGPUDeviceLostReason_Force32_NATIVE());
 
     private int value;
 
@@ -39,6 +44,9 @@ public enum WGPUDeviceLostReason implements NativeEnum<WGPUDeviceLostReason> {
 
     @org.teavm.interop.Import(name = "n4274150531")
     private static native int WGPUDeviceLostReason_Destroyed_NATIVE();
+
+    @org.teavm.interop.Import(name = "n1731503606")
+    private static native int WGPUDeviceLostReason_CallbackCancelled_NATIVE();
 
     @org.teavm.interop.Import(name = "n759626078")
     private static native int WGPUDeviceLostReason_FailedCreation_NATIVE();

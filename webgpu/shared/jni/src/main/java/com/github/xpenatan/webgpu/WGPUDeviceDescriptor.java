@@ -79,6 +79,14 @@ public final class WGPUDeviceDescriptor extends NativeObject {
         n.n2010560659.n2466475263(this_addr, features_addr);
     }
 
+    public void setDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback) {
+        internal_native_SetDeviceLostCallback(native_address, mode.getValue(), callback.native_address);
+    }
+
+    public static void internal_native_SetDeviceLostCallback(long this_addr, int mode, long callback_addr) {
+        n.n2010560659.n3867245855(this_addr, mode, callback_addr);
+    }
+
     public WGPUQueueDescriptor getDefaultQueue() {
         long addr = internal_native_GetDefaultQueue_addr(native_address);
         if (addr == 0)

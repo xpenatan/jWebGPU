@@ -757,6 +757,20 @@ class WGPUCreateRenderPipelineAsyncCallback {
         virtual void onCallback(WGPUCreatePipelineAsyncStatus status, JGPU::WGPURenderPipeline* pipeline, const char* message) {}
 };
 
+// Caller-owned through device/child-object/native-call teardown and pending notifications.
+// Never delete inside the callback. Native-thread delivery must not reenter WebGPU.
+// wgpu-native 29 ignores mode, may repeat loss-error callbacks, and does not guarantee
+// notification on destroy/failed creation/instance release. Dawn/browser honor mode.
+// Message storage is valid only for the call; generated Java bindings copy it into a String.
+class WGPUDeviceLostCallback {
+    public:
+        virtual ~WGPUDeviceLostCallback() = default;
+        virtual void OnCallback(WGPUDeviceLostReason reason, const char* message) {
+            onCallback(reason, message);
+        }
+        virtual void onCallback(WGPUDeviceLostReason reason, const char* message) {}
+};
+
 class WGPUUncapturedErrorCallback {
     public:
         virtual ~WGPUUncapturedErrorCallback() = default;
@@ -1519,6 +1533,8 @@ class WGPUDeviceDescriptor : public WGPUObjectBase<WGPUDeviceDescriptor, ::WGPUD
         void SetLabel(const char* value);
         void SetRequiredLimits(WGPULimits* limits);
         void SetRequiredFeatures(WGPUVectorFeatureName* features);
+        // Configure before RequestDevice. nullptr clears only future requests from this descriptor.
+        void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback* callback);
         // Borrowed from this descriptor; do not delete or use after its reset/destruction.
         WGPUQueueDescriptor* GetDefaultQueue();
 };

@@ -17,7 +17,12 @@ import java.lang.invoke.MethodHandle;
 
 public enum WGPUDeviceLostReason implements NativeEnum<WGPUDeviceLostReason> {
 
-    CUSTOM(0), Unknown(WGPUDeviceLostReason_Unknown_NATIVE()), Destroyed(WGPUDeviceLostReason_Destroyed_NATIVE()), FailedCreation(WGPUDeviceLostReason_FailedCreation_NATIVE()), Force32(WGPUDeviceLostReason_Force32_NATIVE());
+    CUSTOM(0),
+    Unknown(WGPUDeviceLostReason_Unknown_NATIVE()),
+    Destroyed(WGPUDeviceLostReason_Destroyed_NATIVE()),
+    CallbackCancelled(WGPUDeviceLostReason_CallbackCancelled_NATIVE()),
+    FailedCreation(WGPUDeviceLostReason_FailedCreation_NATIVE()),
+    Force32(WGPUDeviceLostReason_Force32_NATIVE());
 
     private int value;
 
@@ -57,6 +62,14 @@ public enum WGPUDeviceLostReason implements NativeEnum<WGPUDeviceLostReason> {
         }
     }
 
+    private static int WGPUDeviceLostReason_CallbackCancelled_NATIVE() {
+        try {
+            return (int) FFMHandles.WGPUDeviceLostReason_CallbackCancelled_NATIVE__.invokeExact();
+        } catch (Throwable e) {
+            throw com.github.xpenatan.jparser.runtime.helper.FFMDowncallHelper.rethrow(e);
+        }
+    }
+
     private static int WGPUDeviceLostReason_FailedCreation_NATIVE() {
         try {
             return (int) FFMHandles.WGPUDeviceLostReason_FailedCreation_NATIVE__.invokeExact();
@@ -78,6 +91,8 @@ public enum WGPUDeviceLostReason implements NativeEnum<WGPUDeviceLostReason> {
         static final java.lang.invoke.MethodHandle WGPUDeviceLostReason_Unknown_NATIVE__ = com.github.xpenatan.jparser.runtime.helper.FFMDowncallHelper.downcallCritical("n1161476788", FunctionDescriptor.of(ValueLayout.JAVA_INT));
 
         static final java.lang.invoke.MethodHandle WGPUDeviceLostReason_Destroyed_NATIVE__ = com.github.xpenatan.jparser.runtime.helper.FFMDowncallHelper.downcallCritical("n4274150531", FunctionDescriptor.of(ValueLayout.JAVA_INT));
+
+        static final java.lang.invoke.MethodHandle WGPUDeviceLostReason_CallbackCancelled_NATIVE__ = com.github.xpenatan.jparser.runtime.helper.FFMDowncallHelper.downcallCritical("n1731503606", FunctionDescriptor.of(ValueLayout.JAVA_INT));
 
         static final java.lang.invoke.MethodHandle WGPUDeviceLostReason_FailedCreation_NATIVE__ = com.github.xpenatan.jparser.runtime.helper.FFMDowncallHelper.downcallCritical("n759626078", FunctionDescriptor.of(ValueLayout.JAVA_INT));
 

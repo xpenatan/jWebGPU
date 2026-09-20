@@ -328,6 +328,23 @@ interface WGPUCreateRenderPipelineAsyncCallbackImpl {
     void OnCallback(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, [Const] DOMString message); //[-NEW_PARAM=pipeline]
 };
 
+// The caller owns the callback. Keep it alive through device/child-object/native-call
+// teardown and until pending notifications return. Never dispose it inside onCallback.
+// Dawn/browser use the callback mode; spontaneous callbacks may use a native thread.
+// wgpu-native 29 ignores mode and can repeat loss-error callbacks; destruction, failed
+// creation and instance release do not guarantee notification. Do not wait for one to
+// release a fully retired wgpu-native device's callback. Copy state; do not reenter WebGPU.
+// Message bytes are copied into the Java String. No device reference is transferred.
+[Prefix="JGPU::"]
+interface WGPUDeviceLostCallback {
+};
+
+[JSImplementation="WGPUDeviceLostCallback"]
+interface WGPUDeviceLostCallbackImpl {
+    void WGPUDeviceLostCallbackImpl();
+    void OnCallback(WGPUDeviceLostReason reason, [Const] DOMString message);
+};
+
 [Prefix="JGPU::"]
 interface WGPUUncapturedErrorCallback {
 };
@@ -1025,6 +1042,10 @@ interface WGPUDeviceDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetRequiredLimits(WGPULimits limits);
     void SetRequiredFeatures(WGPUVectorFeatureName features);
+    // Register before RequestDevice; descriptor reset/disposal does not cancel the registration.
+    // Use AllowProcessEvents (pump the instance) or AllowSpontaneous. NULL clears only this
+    // descriptor's next request, not a previously created device's callback.
+    void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback);
     WGPUQueueDescriptor GetDefaultQueue();
     static WGPUDeviceDescriptor Obtain();
 };
@@ -1603,7 +1624,7 @@ enum WGPUCullMode {
 enum WGPUDeviceLostReason {
     "WGPUDeviceLostReason_Unknown",             //[-RENAME=Unknown]
     "WGPUDeviceLostReason_Destroyed",           //[-RENAME=Destroyed]
-    // "WGPUDeviceLostReason_CallbackCancelled", // TODO missing in wgpu-native header
+    "WGPUDeviceLostReason_CallbackCancelled",   //[-RENAME=CallbackCancelled]
     "WGPUDeviceLostReason_FailedCreation",      //[-RENAME=FailedCreation]
     "WGPUDeviceLostReason_Force32"              //[-RENAME=Force32]
 };

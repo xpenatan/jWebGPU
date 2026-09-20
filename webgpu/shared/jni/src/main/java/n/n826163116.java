@@ -14,6 +14,8 @@ final public class n826163116 {
 
     static native public int n4274150531();
 
+    static native public int n1731503606();
+
     static native public int n759626078();
 
     static native public int n2679460084();
