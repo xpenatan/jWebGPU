@@ -319,17 +319,27 @@ jobs:
         with:
           access_token: ${{ github.token }}
 
-      - name: Checkout repository with latest changes
+      - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.isRelease && github.ref || github.sha }}
           fetch-depth: 0
 
       - name: Pull latest changes
+        if: ${{ inputs.isRelease }}
         run: |
           git pull origin ${{ github.ref_name }}  # Pulls the latest from the branch
 
+      - name: Set snapshot version
+        if: ${{ inputs.shouldUpload && !inputs.isRelease }}
+        shell: bash
+        run: |
+          version="${GITHUB_SHA:0:7}-SNAPSHOT"
+          echo "ORG_GRADLE_PROJECT_jWebGPUSnapshot=$version" >> "$GITHUB_ENV"
+          echo "Snapshot version: $version" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Get release version
+        if: ${{ inputs.isRelease }}
         id: version
         shell: bash
         run: |
@@ -426,7 +436,7 @@ jobs:
         run: |
           git add .
           git commit -m "Commit generated code" || echo "No changes to commit"
-          git push origin HEAD
+          git push origin "HEAD:$GITHUB_REF"
 
       - name: Resolve release commit
         id: release_commit

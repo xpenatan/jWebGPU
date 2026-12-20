@@ -2,7 +2,7 @@
 
 ![Build](https://github.com/xpenatan/jWebGPU/actions/workflows/snapshot.yml/badge.svg)
 [![Maven Central Version](https://img.shields.io/maven-central/v/com.github.xpenatan.jWebGPU/webgpu-core)](https://central.sonatype.com/namespace/com.github.xpenatan.jWebGPU)
-[![Snapshot](https://img.shields.io/badge/snapshot---SNAPSHOT-red)](https://central.sonatype.com/service/rest/repository/browse/maven-snapshots/com/github/xpenatan/jWebGPU/)
+[![Snapshot](https://img.shields.io/badge/snapshot-commit--SNAPSHOT-red)](https://central.sonatype.com/service/rest/repository/browse/maven-snapshots/com/github/xpenatan/jWebGPU/)
 
 Java bindings for WebGPU on desktop (JNI, FFM and TeaVM C), Android and the browser.
 
@@ -15,7 +15,7 @@ Java bindings for WebGPU on desktop (JNI, FFM and TeaVM C), Android and the brow
 
 ## Add to your project
 
-Use these repositories and the same version for all jWebGPU dependencies, then choose the block for your platform:
+For snapshots, copy the version from the summary of a successful [Build Snapshot](https://github.com/xpenatan/jWebGPU/actions/workflows/snapshot.yml) run. It uses the first seven characters of the triggering commit followed by `-SNAPSHOT`. Replace the example below with that version and use it for all jWebGPU dependencies.
 
 ```kotlin
 repositories {
@@ -23,7 +23,7 @@ repositories {
     maven("https://central.sonatype.com/repository/maven-snapshots/")
 }
 
-val jWebGPUVersion = "-SNAPSHOT"
+val jWebGPUVersion = "abcdef1-SNAPSHOT"
 ```
 
 ### Shared core module

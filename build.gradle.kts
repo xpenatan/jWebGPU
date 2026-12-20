@@ -39,7 +39,7 @@ easyPublishing {
 
     groupId.set(libs.versions.jWebGPUGroup)
     releaseVersion.set(libs.versions.jWebGPURelease)
-    snapshotVersion.set(libs.versions.jWebGPUSnapshot)
+    snapshotVersion.set(providers.gradleProperty("jWebGPUSnapshot").orElse(libs.versions.jWebGPUSnapshot))
 
     snapshotRepositoryUrl.set("https://central.sonatype.com/repository/maven-snapshots/")
     releaseRepositoryUrl.set("https://central.sonatype.com")
