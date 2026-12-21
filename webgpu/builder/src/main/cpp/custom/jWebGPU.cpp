@@ -567,14 +567,15 @@ float WGPUFloatBuffer::get() {
     return value;
 }
 
-void WGPUFloatBuffer::put(const float* values, int offset, int size) {
-    if (offset < 0 || size < 0 || offset + size > parent->getCapacity() / sizeof(float)) {
+void WGPUFloatBuffer::put(const std::vector<float>& input, int offset, int size) {
+    const float* values = input.data();
+    if (offset < 0 || size < 0 || static_cast<size_t>(offset) + size > input.size()) {
         throw std::out_of_range("Invalid offset or size for FloatBuffer");
     }
     if (size == 0) return;
 
     int floatPosition = getPosition();
-    if (floatPosition + size > getLimit()) {
+    if (size > getLimit() - floatPosition) {
         throw std::out_of_range("FloatBuffer overflow");
     }
 
@@ -932,8 +933,18 @@ WGPUAndroidWindow::~WGPUAndroidWindow() {
     #endif
 }
 
+#ifdef __ANDROID__
+#include <jni.h>
+#include <android/native_window_jni.h>
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_github_xpenatan_webgpu_JWebGPUAndroid_acquireWindow(JNIEnv* env, jclass, jobject surface) {
+    return reinterpret_cast<jlong>(ANativeWindow_fromSurface(env, surface));
+}
+#endif
+
 void WGPUAndroidWindow::SetWindow(void * window) {
     #ifdef __ANDROID__
+        if (g_window) ANativeWindow_release(g_window);
         g_window = reinterpret_cast<ANativeWindow * >(window);
     #endif
 }
@@ -955,7 +966,10 @@ void WGPUAndroidWindow::InitLogcat() {
 
 // WGPUStringView
 const std::string JGPU::WGPUStringView::GetString() {
-    return std::string(Get().data, Get().length);
+    const auto& value = Get();
+    if (!value.data) return {};
+    if (value.length == WGPU_STRLEN) return std::string(value.data);
+    return std::string(value.data, value.length);
 }
 
 // WGPUChainedStruct
@@ -1223,12 +1237,6 @@ int JGPU::WGPULimits::GetMaxComputeWorkgroupsPerDimension() {
 }
 
 // JGPU::WGPUBufferBindingLayout
-JGPU::WGPUBufferBindingLayout* JGPU::WGPUBufferBindingLayout::Obtain() {
-    static JGPU::WGPUBufferBindingLayout obj;
-    obj = JGPU::WGPUBufferBindingLayout();
-    return &obj;
-}
-
 void JGPU::WGPUBufferBindingLayout::SetNextInChain(JGPU::WGPUChainedStruct* chainedStruct) {
     Get()->nextInChain = chainedStruct != NULL ? chainedStruct->Get() : NULL;
 }
@@ -1246,12 +1254,6 @@ void JGPU::WGPUBufferBindingLayout::SetMinBindingSize(int minBindingSize) {
 }
 
 // JGPU::WGPUSamplerBindingLayout
-JGPU::WGPUSamplerBindingLayout* JGPU::WGPUSamplerBindingLayout::Obtain() {
-    static JGPU::WGPUSamplerBindingLayout obj;
-    obj = JGPU::WGPUSamplerBindingLayout();
-    return &obj;
-}
-
 void JGPU::WGPUSamplerBindingLayout::SetNextInChain(JGPU::WGPUChainedStruct* chainedStruct) {
     Get()->nextInChain = chainedStruct != NULL ? chainedStruct->Get() : NULL;
 }
@@ -1261,12 +1263,6 @@ void JGPU::WGPUSamplerBindingLayout::SetType(WGPUSamplerBindingType type) {
 }
 
 // JGPU::WGPUTextureBindingLayout
-JGPU::WGPUTextureBindingLayout* JGPU::WGPUTextureBindingLayout::Obtain() {
-    static JGPU::WGPUTextureBindingLayout obj;
-    obj = JGPU::WGPUTextureBindingLayout();
-    return &obj;
-}
-
 void JGPU::WGPUTextureBindingLayout::SetNextInChain(JGPU::WGPUChainedStruct* chainedStruct) {
     Get()->nextInChain = chainedStruct != NULL ? chainedStruct->Get() : NULL;
 }
@@ -1284,12 +1280,6 @@ void JGPU::WGPUTextureBindingLayout::SetMultisampled(int multisampled) {
 }
 
 // JGPU::WGPUStorageTextureBindingLayout
-JGPU::WGPUStorageTextureBindingLayout* JGPU::WGPUStorageTextureBindingLayout::Obtain() {
-    static JGPU::WGPUStorageTextureBindingLayout obj;
-    obj = JGPU::WGPUStorageTextureBindingLayout();
-    return &obj;
-}
-
 void JGPU::WGPUStorageTextureBindingLayout::SetNextInChain(JGPU::WGPUChainedStruct* chainedStruct) {
     Get()->nextInChain = chainedStruct != NULL ? chainedStruct->Get() : NULL;
 }
@@ -1341,24 +1331,24 @@ void JGPU::WGPUBindGroupLayoutEntry::SetStorageTexture(JGPU::WGPUStorageTextureB
     Get().storageTexture = *storageTexture->Get();
 }
 
-JGPU::WGPUBufferBindingLayout JGPU::WGPUBindGroupLayoutEntry::GetBuffer() {
-    JGPU::WGPUBufferBindingLayout temp(&Get().buffer);
-    return temp;
+JGPU::WGPUBufferBindingLayout& JGPU::WGPUBindGroupLayoutEntry::GetBuffer() {
+    bufferView.Get() = &Get().buffer;
+    return bufferView;
 }
 
-JGPU::WGPUSamplerBindingLayout JGPU::WGPUBindGroupLayoutEntry::GetSampler() {
-    JGPU::WGPUSamplerBindingLayout temp(&Get().sampler);
-    return temp;
+JGPU::WGPUSamplerBindingLayout& JGPU::WGPUBindGroupLayoutEntry::GetSampler() {
+    samplerView.Get() = &Get().sampler;
+    return samplerView;
 }
 
-JGPU::WGPUStorageTextureBindingLayout JGPU::WGPUBindGroupLayoutEntry::GetStorageTexture() {
-    JGPU::WGPUStorageTextureBindingLayout temp(&Get().storageTexture);
-    return temp;
+JGPU::WGPUStorageTextureBindingLayout& JGPU::WGPUBindGroupLayoutEntry::GetStorageTexture() {
+    storageTextureView.Get() = &Get().storageTexture;
+    return storageTextureView;
 }
 
-JGPU::WGPUTextureBindingLayout JGPU::WGPUBindGroupLayoutEntry::GetTexture() {
-    JGPU::WGPUTextureBindingLayout temp(&Get().texture);
-    return temp;
+JGPU::WGPUTextureBindingLayout& JGPU::WGPUBindGroupLayoutEntry::GetTexture() {
+    textureView.Get() = &Get().texture;
+    return textureView;
 }
 
 // JGPU::WGPURequestAdapterOptions
@@ -1535,11 +1525,9 @@ void JGPU::WGPUShaderSourceWGSL::SetCode(const char* value) {
     Get().code = {codeStorage.c_str(), codeStorage.size()};
 }
 
-JGPU::WGPUChainedStruct JGPU::WGPUShaderSourceWGSL::GetChain() {
-    ::WGPUChainedStruct* wgpuChain = &Get().chain;
-    JGPU::WGPUChainedStruct chain;
-    chain.Set(wgpuChain);
-    return chain;
+JGPU::WGPUChainedStruct& JGPU::WGPUShaderSourceWGSL::GetChain() {
+    chainView.Get() = &Get().chain;
+    return chainView;
 }
 
 // JGPU::WGPUBlendComponent
@@ -1574,16 +1562,14 @@ JGPU::WGPUBlendState* JGPU::WGPUBlendState::Obtain() {
     return &obj;
 }
 
-JGPU::WGPUBlendComponent JGPU::WGPUBlendState::GetColor() {
-    JGPU::WGPUBlendComponent temp;
-    temp.Set(&Get().color);
-    return temp;
+JGPU::WGPUBlendComponent& JGPU::WGPUBlendState::GetColor() {
+    colorView.Get() = &Get().color;
+    return colorView;
 }
 
-JGPU::WGPUBlendComponent JGPU::WGPUBlendState::GetAlpha() {
-    JGPU::WGPUBlendComponent temp;
-    temp.Set(&Get().alpha);
-    return temp;
+JGPU::WGPUBlendComponent& JGPU::WGPUBlendState::GetAlpha() {
+    alphaView.Get() = &Get().alpha;
+    return alphaView;
 }
 
 // JGPU::WGPUColorTargetState
@@ -1637,14 +1623,12 @@ void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUVectorColorTargetState* value
 }
 
 void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01) {
-    ::WGPUColorTargetState targets[1];
     targets[0] = target01->Get();
     Get().targetCount = 1;
     Get().targets = targets;
 }
 
 void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01, JGPU::WGPUColorTargetState* target02) {
-    ::WGPUColorTargetState targets[2];
     targets[0] = target01->Get();
     targets[1] = target02->Get();
     Get().targetCount = 2;
@@ -1652,7 +1636,6 @@ void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01, J
 }
 
 void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01, JGPU::WGPUColorTargetState* target02, JGPU::WGPUColorTargetState* target03) {
-    ::WGPUColorTargetState targets[3];
     targets[0] = target01->Get();
     targets[1] = target02->Get();
     targets[2] = target03->Get();
@@ -1661,7 +1644,6 @@ void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01, J
 }
 
 void JGPU::WGPUFragmentState::SetTargets(JGPU::WGPUColorTargetState* target01, JGPU::WGPUColorTargetState* target02, JGPU::WGPUColorTargetState* target03, JGPU::WGPUColorTargetState* target04) {
-    ::WGPUColorTargetState targets[4];
     targets[0] = target01->Get();
     targets[1] = target02->Get();
     targets[2] = target03->Get();
@@ -1766,16 +1748,14 @@ void JGPU::WGPUDepthStencilState::SetDepthBias(int depthBias) {
     Get().depthBias = depthBias;
 }
 
-JGPU::WGPUStencilFaceState JGPU::WGPUDepthStencilState::GetStencilFront() {
-    JGPU::WGPUStencilFaceState temp;
-    temp.Set(&Get().stencilFront);
-    return temp;
+JGPU::WGPUStencilFaceState& JGPU::WGPUDepthStencilState::GetStencilFront() {
+    stencilFrontView.Get() = &Get().stencilFront;
+    return stencilFrontView;
 }
 
-JGPU::WGPUStencilFaceState JGPU::WGPUDepthStencilState::GetStencilBack() {
-    JGPU::WGPUStencilFaceState temp;
-    temp.Set(&Get().stencilBack);
-    return temp;
+JGPU::WGPUStencilFaceState& JGPU::WGPUDepthStencilState::GetStencilBack() {
+    stencilBackView.Get() = &Get().stencilBack;
+    return stencilBackView;
 }
 
 // JGPU::WGPUMultisampleState
@@ -1796,12 +1776,6 @@ void JGPU::WGPUMultisampleState::SetAlphaToCoverageEnabled(bool alphaToCoverageE
 }
 
 // JGPU::WGPUColor
-JGPU::WGPUColor* JGPU::WGPUColor::Obtain() {
-    static JGPU::WGPUColor obj;
-    obj = JGPU::WGPUColor();
-    return &obj;
-}
-
 void JGPU::WGPUColor::SetColor(float r, float g, float b, float a) {
     Get()->r = r;
     Get()->g = g;
@@ -1919,12 +1893,6 @@ void JGPU::WGPUPassTimestampWrites::SetEndOfPassWriteIndex(int value) {
 }
 
 // JGPU::WGPUOrigin3D
-JGPU::WGPUOrigin3D* JGPU::WGPUOrigin3D::Obtain() {
-    static JGPU::WGPUOrigin3D obj;
-    obj = JGPU::WGPUOrigin3D();
-    return &obj;
-}
-
 void JGPU::WGPUOrigin3D::Set(int x, int y, int z) {
     Get()->x = x;
     Get()->y = y;
@@ -1958,9 +1926,9 @@ void JGPU::WGPUTexelCopyTextureInfo::SetMipLevel(int mipLevel) {
     Get().mipLevel = mipLevel;
 }
 
-JGPU::WGPUOrigin3D JGPU::WGPUTexelCopyTextureInfo::GetOrigin() {
-    JGPU::WGPUOrigin3D temp(&Get().origin);
-    return temp;
+JGPU::WGPUOrigin3D& JGPU::WGPUTexelCopyTextureInfo::GetOrigin() {
+    originView.Get() = &Get().origin;
+    return originView;
 }
 
 void JGPU::WGPUTexelCopyTextureInfo::SetAspect(WGPUTextureAspect aspect) {
@@ -1968,12 +1936,6 @@ void JGPU::WGPUTexelCopyTextureInfo::SetAspect(WGPUTextureAspect aspect) {
 }
 
 // JGPU::WGPUExtent3D
-JGPU::WGPUExtent3D* JGPU::WGPUExtent3D::Obtain() {
-    static JGPU::WGPUExtent3D obj;
-    obj = JGPU::WGPUExtent3D();
-    return &obj;
-}
-
 void JGPU::WGPUExtent3D::SetWidth(int width) {
     Get()->width = width;
 }
@@ -1987,12 +1949,6 @@ void JGPU::WGPUExtent3D::SetDepthOrArrayLayers(int depthOrArrayLayers) {
 }
 
 // JGPU::WGPUTexelCopyBufferLayout
-JGPU::WGPUTexelCopyBufferLayout* JGPU::WGPUTexelCopyBufferLayout::Obtain() {
-    static JGPU::WGPUTexelCopyBufferLayout obj;
-    obj = JGPU::WGPUTexelCopyBufferLayout();
-    return &obj;
-}
-
 void JGPU::WGPUTexelCopyBufferLayout::SetOffset(int offset) {
     Get()->offset = offset;
 }
@@ -2016,9 +1972,9 @@ JGPU::WGPUTexelCopyBufferInfo* JGPU::WGPUTexelCopyBufferInfo::Obtain() {
     return &obj;
 }
 
-JGPU::WGPUTexelCopyBufferLayout JGPU::WGPUTexelCopyBufferInfo::GetLayout() {
-    JGPU::WGPUTexelCopyBufferLayout temp(&Get().layout);
-    return temp;
+JGPU::WGPUTexelCopyBufferLayout& JGPU::WGPUTexelCopyBufferInfo::GetLayout() {
+    layoutView.Get() = &Get().layout;
+    return layoutView;
 }
 
 JGPU::WGPUBuffer* JGPU::WGPUTexelCopyBufferInfo::GetBuffer() {
@@ -2145,9 +2101,9 @@ void JGPU::WGPURenderPassColorAttachment::SetDepthSlice(int depthSlice) {
     Get().depthSlice = depthSlice;
 }
 
-JGPU::WGPUColor JGPU::WGPURenderPassColorAttachment::GetClearValue() {
-    JGPU::WGPUColor temp(&Get().clearValue);
-    return temp;
+JGPU::WGPUColor& JGPU::WGPURenderPassColorAttachment::GetClearValue() {
+    clearValueView.Get() = &Get().clearValue;
+    return clearValueView;
 }
 
 // JGPU::WGPUSurfaceTexture
@@ -2188,14 +2144,14 @@ WGPUPlatformType WGPU::GetPlatformType() {
 }
 
 bool WGPU::IsDawnBackend() {
-    #if defined(JWEBGPU_DAWN)
+    #if defined(JWEBGPU_DAWN) || defined(__EMSCRIPTEN__)
         return true;
     #else
         return false;
     #endif
 }
 
-JGPU::WGPUInstance* WGPU::SetupInstance(JGPU::WGPUInstanceDescriptor* descriptor) {
+JGPU::WGPUInstance* JGPU::WGPUInstance::setupInstance(JGPU::WGPUInstanceDescriptor* descriptor) {
     JGPU::WGPUInstance* instance = new JGPU::WGPUInstance();
     if (descriptor != nullptr && descriptor->GetBackendType() != WGPUBackendType_Undefined) {
         instance->Set(nullptr);
@@ -2221,27 +2177,30 @@ JGPU::WGPUInstance* WGPU::SetupInstance(JGPU::WGPUInstanceDescriptor* descriptor
     return instance;
 }
 
-STBImage* WGPU::loadImage(WGPUByteBuffer* buffer, int desiredChannels) {
+bool STBImage::loadImage(WGPUByteBuffer* buffer, int desiredChannels) {
     int32_t width, height, format;
     unsigned char* pixels = stbi_load_from_memory(buffer->data(), buffer->getLimit(), &width, &height, &format, desiredChannels);
-    if (pixels == NULL)
-        return NULL;
+    if (!pixels) return false;
 
     int bufferFormat = format;
     if(desiredChannels > 0) {
         bufferFormat = desiredChannels;
     }
 
-    STBImage* stbImage = new STBImage();
-    size_t dataSize = width * height * bufferFormat;
+
+    size_t dataSize = static_cast<size_t>(width) * height * bufferFormat;
     uint8_t* newPixels = new uint8_t[dataSize];
     std::memcpy(newPixels, pixels, dataSize);
-    stbImage->pixel = new WGPUByteBuffer(pixels, dataSize, true);
+    // Preserve the address of the borrowed buffer when reloading an image.
+    delete[] pixel.buffer;
+    pixel.buffer = newPixels;
+    pixel._capacity = dataSize;
+    pixel.clear();
     stbi_image_free(pixels);
-    stbImage->width = width;
-    stbImage->height = height;
-    stbImage->format = format;
-    return stbImage;
+    this->width = width;
+    this->height = height;
+    this->format = format;
+    return true;
 }
 
 // JGPU::WGPUBindGroupEntry
@@ -2335,7 +2294,7 @@ JGPU::WGPUCompilationMessage* JGPU::WGPUCompilationMessage::Obtain() {
 }
 
 std::string JGPU::WGPUCompilationMessage::GetMessage() {
-    return std::string(Get().message.data, Get().message.length);
+    return message;
 }
 
 WGPUCompilationMessageType JGPU::WGPUCompilationMessage::GetType() {
@@ -2375,7 +2334,7 @@ void JGPU::WGPUInstanceLimits::SetNextInChain(JGPU::WGPUChainedStruct* chainedSt
 
 // JGPU::WGPUCompilationInfo
 int JGPU::WGPUCompilationInfo::GetMessageCount() {
-    return Get()->messageCount;
+    return Get() ? Get()->messageCount : 0;
 }
 
 JGPU::WGPUCompilationMessage JGPU::WGPUCompilationInfo::GetMessage(int index) {
@@ -2383,6 +2342,7 @@ JGPU::WGPUCompilationMessage JGPU::WGPUCompilationInfo::GetMessage(int index) {
     if(index >= 0 && index < size) {
         JGPU::WGPUCompilationMessage temp;
         temp.Set(Get()->messages[index]);
+        temp.message = JGPU::WGPUStringView(temp.Get().message).GetString();
         return temp;
     }
     return JGPU::WGPUCompilationMessage();
@@ -2660,9 +2620,9 @@ void JGPU::WGPUTextureDescriptor::SetDimension(WGPUTextureDimension dimension) {
     Get().dimension = dimension;
 }
 
-JGPU::WGPUExtent3D JGPU::WGPUTextureDescriptor::GetSize() {
-    JGPU::WGPUExtent3D temp(&Get().size);
-    return temp;
+JGPU::WGPUExtent3D& JGPU::WGPUTextureDescriptor::GetSize() {
+    sizeView.Get() = &Get().size;
+    return sizeView;
 }
 
 void JGPU::WGPUTextureDescriptor::SetFormat(WGPUTextureFormat format) {
@@ -2726,14 +2686,12 @@ void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPUVectorRenderP
 }
 
 void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPURenderPassColorAttachment* colorAttachment01) {
-    ::WGPURenderPassColorAttachment attachments[1];
     attachments[0] = colorAttachment01->Get();
     Get().colorAttachmentCount = 1;
     Get().colorAttachments = attachments;
 }
 
 void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPURenderPassColorAttachment* colorAttachment01, JGPU::WGPURenderPassColorAttachment* colorAttachment02) {
-    ::WGPURenderPassColorAttachment attachments[2];
     attachments[0] = colorAttachment01->Get();
     attachments[1] = colorAttachment02->Get();
     Get().colorAttachmentCount = 2;
@@ -2741,20 +2699,18 @@ void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPURenderPassCol
 }
 
 void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPURenderPassColorAttachment* colorAttachment01, JGPU::WGPURenderPassColorAttachment* colorAttachment02, JGPU::WGPURenderPassColorAttachment* colorAttachment03) {
-    ::WGPURenderPassColorAttachment attachments[3];
     attachments[0] = colorAttachment01->Get();
     attachments[1] = colorAttachment02->Get();
-    attachments[2] = colorAttachment02->Get();
+    attachments[2] = colorAttachment03->Get();
     Get().colorAttachmentCount = 3;
     Get().colorAttachments = attachments;
 }
 
 void JGPU::WGPURenderPassDescriptor::SetColorAttachments(JGPU::WGPURenderPassColorAttachment* colorAttachment01, JGPU::WGPURenderPassColorAttachment* colorAttachment02, JGPU::WGPURenderPassColorAttachment* colorAttachment03, JGPU::WGPURenderPassColorAttachment* colorAttachment04) {
-    ::WGPURenderPassColorAttachment attachments[4];
     attachments[0] = colorAttachment01->Get();
     attachments[1] = colorAttachment02->Get();
-    attachments[2] = colorAttachment02->Get();
-    attachments[3] = colorAttachment02->Get();
+    attachments[2] = colorAttachment03->Get();
+    attachments[3] = colorAttachment04->Get();
     Get().colorAttachmentCount = 4;
     Get().colorAttachments = attachments;
 }
@@ -2824,10 +2780,9 @@ JGPU::WGPUVertexState* JGPU::WGPURenderPipelineDescriptor::GetVertex() {
     return &vertexState;
 }
 
-JGPU::WGPUPrimitiveState JGPU::WGPURenderPipelineDescriptor::GetPrimitive() {
-    JGPU::WGPUPrimitiveState temp;
-    temp.Set(&Get().primitive);
-    return temp;
+JGPU::WGPUPrimitiveState& JGPU::WGPURenderPipelineDescriptor::GetPrimitive() {
+    primitiveView.Get() = &Get().primitive;
+    return primitiveView;
 }
 
 void JGPU::WGPURenderPipelineDescriptor::SetFragment(JGPU::WGPUFragmentState* fragment) {
@@ -2838,10 +2793,9 @@ void JGPU::WGPURenderPipelineDescriptor::SetDepthStencil(JGPU::WGPUDepthStencilS
     Get().depthStencil = depthStencilState != NULL ? &depthStencilState->Get() : NULL;
 }
 
-JGPU::WGPUMultisampleState JGPU::WGPURenderPipelineDescriptor::GetMultisample() {
-    JGPU::WGPUMultisampleState temp;
-    temp.Set(&Get().multisample);
-    return temp;
+JGPU::WGPUMultisampleState& JGPU::WGPURenderPipelineDescriptor::GetMultisample() {
+    multisampleView.Get() = &Get().multisample;
+    return multisampleView;
 }
 
 void JGPU::WGPURenderPipelineDescriptor::SetLayout(JGPU::WGPUPipelineLayout* pipelineLayout) {
@@ -3080,16 +3034,15 @@ void JGPU::WGPUDeviceDescriptor::SetRequiredFeatures(JGPU::WGPUVectorFeatureName
     }
 }
 
-void JGPU::WGPUDeviceDescriptor::SetDeviceLostCallback(WGPUCallbackMode mode, JGPU::WGPUDeviceLostCallback* callback) {
+void JGPU::WGPUDeviceDescriptor::SetDeviceLostCallback(WGPUCallbackMode mode, JGPU::WGPUDeviceLostCallbackRegistration* callback) {
     auto& info = Get().deviceLostCallbackInfo;
     info = {};
     if (callback == nullptr) return;
     info.mode = mode;
     info.callback = [](const ::WGPUDevice*, WGPUDeviceLostReason reason, ::WGPUStringView message, void* userdata, void*) {
-        auto* target = static_cast<JGPU::WGPUDeviceLostCallback*>(userdata);
-        target->OnCallback(reason, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUDeviceLostCallbackRegistration::dispatch(userdata, reason, JGPU::WGPUStringView(message).GetString());
     };
-    info.userdata1 = callback;
+    info.userdata1 = callback->userdata();
 }
 
 JGPU::WGPUQueueDescriptor* JGPU::WGPUDeviceDescriptor::GetDefaultQueue() {
@@ -3293,18 +3246,24 @@ bool JGPU::WGPUShaderModule::IsValid() {
     return Get();
 }
 
-void JGPU::WGPUShaderModule::SetCallback(WGPUCallbackMode callbackMode, JGPU::WGPUCompilationInfoCallback* callback) {
+void JGPU::WGPUShaderModule::SetCallback(WGPUCallbackMode callbackMode, JGPU::WGPUCompilationInfoCallbackRegistration* callback) {
+#if defined(JWEBGPU_DAWN) || defined(__EMSCRIPTEN__)
     WGPUCompilationInfoCallbackInfo callbackInfo = {};
     callbackInfo.mode = callbackMode;
     callbackInfo.callback = [](WGPUCompilationInfoRequestStatus status, const ::WGPUCompilationInfo* compilationInfo, void* callback_param, void*) {
-        JGPU::WGPUCompilationInfoCallback* cback = reinterpret_cast<JGPU::WGPUCompilationInfoCallback*>(callback_param);
         JGPU::WGPUCompilationInfo compInfo;
         compInfo.Set((::WGPUCompilationInfo*)compilationInfo);
-        cback->OnCallback(status, &compInfo);
+        JGPU::WGPUCompilationInfoCallbackRegistration::dispatch(callback_param, status, &compInfo);
     };
-    callbackInfo.userdata1 = reinterpret_cast<void*>(callback);
+    callbackInfo.userdata1 = callback->userdata();
     callbackInfo.userdata2 = NULL;
-    auto result = wgpuShaderModuleGetCompilationInfo(Get(), callbackInfo);
+    wgpuShaderModuleGetCompilationInfo(Get(), callbackInfo);
+#else
+    // wgpu-native 29 aborts in its compilation-info stub.
+    JGPU::WGPUCompilationInfo empty;
+    JGPU::WGPUCompilationInfoCallbackRegistration::dispatch(callback->userdata(),
+            WGPUCompilationInfoRequestStatus_CallbackCancelled, &empty);
+#endif
 }
 
 // JGPU::WGPURenderPipeline
@@ -3324,7 +3283,7 @@ void JGPU::WGPURenderPipeline::AddRef() {
 }
 
 void JGPU::WGPURenderPipeline::Release() {
-    wgpuRenderPipelineRelease(Get());
+    if (Get()) wgpuRenderPipelineRelease(std::exchange(Get(), nullptr));
 }
 
 bool JGPU::WGPURenderPipeline::IsValid() {
@@ -3518,21 +3477,22 @@ bool JGPU::WGPUInstance::IsValid() {
     return Get() ? true : false;
 }
 
-void JGPU::WGPUInstance::RequestAdapter(JGPU::WGPURequestAdapterOptions* options, WGPUCallbackMode mode, JGPU::WGPURequestAdapterCallback* callback) {
+void JGPU::WGPUInstance::RequestAdapter(JGPU::WGPURequestAdapterOptions* options, WGPUCallbackMode mode, JGPU::WGPURequestAdapterCallbackRegistration* callback) {
     WGPURequestAdapterCallbackInfo callbackInfo = {};
     callbackInfo.mode = mode;
     callbackInfo.callback = [](WGPURequestAdapterStatus status, ::WGPUAdapter ad, ::WGPUStringView message, void* callback_param, void*) {
-        JGPU::WGPURequestAdapterCallback* cback = reinterpret_cast<JGPU::WGPURequestAdapterCallback*>(callback_param);
-        JGPU::WGPUAdapter* adapter = new JGPU::WGPUAdapter();
-        adapter->Set(ad);
-        cback->OnCallback(status, adapter, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUAdapter result;
+        result.Set(ad);
+        JGPU::WGPURequestAdapterCallbackRegistration::dispatch(callback_param, status, &result, JGPU::WGPUStringView(message).GetString());
+        if (result.Get()) wgpuAdapterRelease(result.Get());
     };
-    callbackInfo.userdata1 = reinterpret_cast<void*>(callback);
+    callbackInfo.userdata1 = callback->userdata();
     callbackInfo.userdata2 = NULL;
     auto result = wgpuInstanceRequestAdapter(Get(), &(options->Get()), callbackInfo);
 }
 
-JGPU::WGPUSurface* JGPU::WGPUInstance::CreateWebSurface(const char* canvas) {
+bool JGPU::WGPUInstance::CreateWebSurface(const char* canvas, JGPU::WGPUSurface* surface) {
+    if (surface->Get()) return false;
     #ifdef __EMSCRIPTEN__
         WGPUEmscriptenSurfaceSourceCanvasHTMLSelector canvasDesc {};
         JGPU::WGPUStringView stringView(canvas);
@@ -3540,18 +3500,14 @@ JGPU::WGPUSurface* JGPU::WGPUInstance::CreateWebSurface(const char* canvas) {
         canvasDesc.selector = stringView.Get();
         WGPUSurfaceDescriptor surfDesc{};
         surfDesc.nextInChain = (::WGPUChainedStruct*)&canvasDesc;
-        JGPU::WGPUSurface* surface = new JGPU::WGPUSurface();
         surface->Set(wgpuInstanceCreateSurface(Get(), &surfDesc));
-    #else
-        JGPU::WGPUSurface* surface = NULL;
     #endif
-    return surface;
+    return surface->Get() != nullptr;
 }
 
-JGPU::WGPUSurface* JGPU::WGPUInstance::CreateWindowsSurface(void * hwnd) {
-    JGPU::WGPUSurface* surface = NULL;
+bool JGPU::WGPUInstance::CreateWindowsSurface(void * hwnd, JGPU::WGPUSurface* surface) {
+    if (surface->Get()) return false;
     #if _WIN32
-        surface = new JGPU::WGPUSurface();
         HINSTANCE hinstance = GetModuleHandle(NULL);
         WGPUSurfaceSourceWindowsHWND fromWindowsHWND;
         fromWindowsHWND.chain.next = NULL;
@@ -3562,13 +3518,12 @@ JGPU::WGPUSurface* JGPU::WGPUInstance::CreateWindowsSurface(void * hwnd) {
         surfaceDescriptor.nextInChain = &fromWindowsHWND.chain;
         surface->Set(wgpuInstanceCreateSurface(Get(), &surfaceDescriptor));
     #endif
-    return surface;
+    return surface->Get() != nullptr;
 }
 
-JGPU::WGPUSurface* JGPU::WGPUInstance::CreateLinuxSurface(bool isWayland, void * windowOrSurface, void* display) {
-    JGPU::WGPUSurface* surface = NULL;
+bool JGPU::WGPUInstance::CreateLinuxSurface(bool isWayland, void * windowOrSurface, void* display, JGPU::WGPUSurface* surface) {
+    if (surface->Get()) return false;
     #if __linux__
-        surface = new JGPU::WGPUSurface();
         if(isWayland) {
             WGPUSurfaceSourceWaylandSurface fromLinux;
             fromLinux.chain.next = NULL;
@@ -3590,13 +3545,12 @@ JGPU::WGPUSurface* JGPU::WGPUInstance::CreateLinuxSurface(bool isWayland, void *
             surface->Set(wgpuInstanceCreateSurface(Get(), &surfaceDescriptor));
         }
     #endif
-    return surface;
+    return surface->Get() != nullptr;
 }
 
-JGPU::WGPUSurface* JGPU::WGPUInstance::CreateMacSurface(void * windowHandle) {
-    JGPU::WGPUSurface* surface = NULL;
+bool JGPU::WGPUInstance::CreateMacSurface(void * windowHandle, JGPU::WGPUSurface* surface) {
+    if (surface->Get()) return false;
     #if TARGET_OS_MAC
-        surface = new JGPU::WGPUSurface();
         id metal_layer = [CAMetalLayer layer];
 
         NSWindow* ns_window = (NSWindow*)windowHandle;
@@ -3611,14 +3565,13 @@ JGPU::WGPUSurface* JGPU::WGPUInstance::CreateMacSurface(void * windowHandle) {
         surfaceDescriptor.nextInChain = &fromMac.chain;
         surface->Set(wgpuInstanceCreateSurface(Get(), &surfaceDescriptor));
     #endif
-    return surface;
+    return surface->Get() != nullptr;
 }
 
-JGPU::WGPUSurface* JGPU::WGPUInstance::CreateAndroidSurface(WGPUAndroidWindow* window) {
-    JGPU::WGPUSurface* surface = NULL;
+bool JGPU::WGPUInstance::CreateAndroidSurface(WGPUAndroidWindow* window, JGPU::WGPUSurface* surface) {
+    if (surface->Get()) return false;
     #if __ANDROID__
         void* androidWindow = window->GetWindow();
-        surface = new JGPU::WGPUSurface();
         WGPUSurfaceSourceAndroidNativeWindow androidSurfaceWindow;
         androidSurfaceWindow.chain.next = NULL;
         androidSurfaceWindow.chain.sType = WGPUSType_SurfaceSourceAndroidNativeWindow;
@@ -3627,7 +3580,7 @@ JGPU::WGPUSurface* JGPU::WGPUInstance::CreateAndroidSurface(WGPUAndroidWindow* w
         surfaceDescriptor.nextInChain = &androidSurfaceWindow.chain;
         surface->Set(wgpuInstanceCreateSurface(Get(), &surfaceDescriptor));
     #endif
-    return surface;
+    return surface->Get() != nullptr;
 }
 
 void JGPU::WGPUInstance::ProcessEvents() {
@@ -3650,7 +3603,7 @@ void JGPU::WGPUDevice::AddRef() {
 }
 
 void JGPU::WGPUDevice::Release() {
-    wgpuDeviceRelease(Get());
+    if (Get()) wgpuDeviceRelease(std::exchange(Get(), nullptr));
 }
 
 void JGPU::WGPUDevice::CreateBindGroup(JGPU::WGPUBindGroupDescriptor* descriptor, JGPU::WGPUBindGroup* valueOut) {
@@ -3659,12 +3612,6 @@ void JGPU::WGPUDevice::CreateBindGroup(JGPU::WGPUBindGroupDescriptor* descriptor
 
 void JGPU::WGPUDevice::CreateBindGroupLayout(JGPU::WGPUBindGroupLayoutDescriptor* descriptor, JGPU::WGPUBindGroupLayout* valueOut) {
     valueOut->Set(wgpuDeviceCreateBindGroupLayout(Get(), &descriptor->Get()));
-}
-
-JGPU::WGPUBuffer* JGPU::WGPUDevice::CreateBuffer(JGPU::WGPUBufferDescriptor* descriptor) {
-    JGPU::WGPUBuffer* valueOut = new JGPU::WGPUBuffer();
-    valueOut->Set(wgpuDeviceCreateBuffer(Get(), &descriptor->Get()));
-    return valueOut;
 }
 
 void JGPU::WGPUDevice::CreateBuffer(JGPU::WGPUBufferDescriptor* descriptor, JGPU::WGPUBuffer* valueOut) {
@@ -3696,45 +3643,47 @@ void JGPU::WGPUDevice::CreateRenderPipeline(JGPU::WGPURenderPipelineDescriptor* 
 }
 
 void JGPU::WGPUDevice::CreateComputePipelineAsync(JGPU::WGPUComputePipelineDescriptor* descriptor,
-        WGPUCallbackMode mode, JGPU::WGPUCreateComputePipelineAsyncCallback* callback) {
+        WGPUCallbackMode mode, JGPU::WGPUCreateComputePipelineAsyncCallbackRegistration* callback) {
     // Native async pipeline creation is Dawn-only; Emscripten forwards to browser WebGPU.
 #if defined(JWEBGPU_DAWN) || defined(__EMSCRIPTEN__)
     ::WGPUCreateComputePipelineAsyncCallbackInfo info = {};
     info.mode = mode;
     info.callback = [](WGPUCreatePipelineAsyncStatus status, ::WGPUComputePipeline value,
             ::WGPUStringView message, void* userdata, void*) {
-        auto* pipeline = new JGPU::WGPUComputePipeline();
-        pipeline->Set(value);
-        auto* target = static_cast<JGPU::WGPUCreateComputePipelineAsyncCallback*>(userdata);
-        target->OnCallback(status, pipeline, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUComputePipeline result;
+        result.Set(value);
+        JGPU::WGPUCreateComputePipelineAsyncCallbackRegistration::dispatch(userdata, status, &result, JGPU::WGPUStringView(message).GetString());
+        if (result.Get()) wgpuComputePipelineRelease(result.Get());
     };
-    info.userdata1 = callback;
+    info.userdata1 = callback->userdata();
     wgpuDeviceCreateComputePipelineAsync(Get(), &descriptor->Get(), info);
 #else
     // wgpu-native has not implemented this API: its stub aborts. Report InternalError instead.
-    callback->OnCallback(WGPUCreatePipelineAsyncStatus_InternalError, new JGPU::WGPUComputePipeline(),
+    JGPU::WGPUComputePipeline result;
+    JGPU::WGPUCreateComputePipelineAsyncCallbackRegistration::dispatch(callback->userdata(), WGPUCreatePipelineAsyncStatus_InternalError, &result,
             "Async pipeline creation is unavailable in wgpu-native; use synchronous creation on a worker.");
 #endif
 }
 
 void JGPU::WGPUDevice::CreateRenderPipelineAsync(JGPU::WGPURenderPipelineDescriptor* descriptor,
-        WGPUCallbackMode mode, JGPU::WGPUCreateRenderPipelineAsyncCallback* callback) {
+        WGPUCallbackMode mode, JGPU::WGPUCreateRenderPipelineAsyncCallbackRegistration* callback) {
     // Native async pipeline creation is Dawn-only; Emscripten forwards to browser WebGPU.
 #if defined(JWEBGPU_DAWN) || defined(__EMSCRIPTEN__)
     ::WGPUCreateRenderPipelineAsyncCallbackInfo info = {};
     info.mode = mode;
     info.callback = [](WGPUCreatePipelineAsyncStatus status, ::WGPURenderPipeline value,
             ::WGPUStringView message, void* userdata, void*) {
-        auto* pipeline = new JGPU::WGPURenderPipeline();
-        pipeline->Set(value);
-        auto* target = static_cast<JGPU::WGPUCreateRenderPipelineAsyncCallback*>(userdata);
-        target->OnCallback(status, pipeline, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPURenderPipeline result;
+        result.Set(value);
+        JGPU::WGPUCreateRenderPipelineAsyncCallbackRegistration::dispatch(userdata, status, &result, JGPU::WGPUStringView(message).GetString());
+        if (result.Get()) wgpuRenderPipelineRelease(result.Get());
     };
-    info.userdata1 = callback;
+    info.userdata1 = callback->userdata();
     wgpuDeviceCreateRenderPipelineAsync(Get(), &descriptor->Get(), info);
 #else
     // wgpu-native has not implemented this API: its stub aborts. Report InternalError instead.
-    callback->OnCallback(WGPUCreatePipelineAsyncStatus_InternalError, new JGPU::WGPURenderPipeline(),
+    JGPU::WGPURenderPipeline result;
+    JGPU::WGPUCreateRenderPipelineAsyncCallbackRegistration::dispatch(callback->userdata(), WGPUCreatePipelineAsyncStatus_InternalError, &result,
             "Async pipeline creation is unavailable in wgpu-native; use synchronous creation on a worker.");
 #endif
 }
@@ -3956,10 +3905,12 @@ void JGPU::WGPUBuffer::AddRef() {
 }
 
 void JGPU::WGPUBuffer::Release() {
+    invalidateMapping();
     wgpuBufferRelease(Get());
 }
 
 void JGPU::WGPUBuffer::Unmap() {
+    invalidateMapping();
     wgpuBufferUnmap(Get());
 }
 
@@ -3971,15 +3922,14 @@ WGPUBufferUsage JGPU::WGPUBuffer::GetUsage() {
     return static_cast<WGPUBufferUsage>(wgpuBufferGetUsage(Get()));
 }
 
-JGPU::WGPUFuture JGPU::WGPUBuffer::MapAsync(WGPUMapMode mode, int offset, int size, WGPUCallbackMode callbackMode, JGPU::WGPUBufferMapCallback* callback) {
+JGPU::WGPUFuture JGPU::WGPUBuffer::MapAsync(WGPUMapMode mode, int offset, int size, WGPUCallbackMode callbackMode, JGPU::WGPUBufferMapCallbackRegistration* callback) {
     WGPUBufferMapCallbackInfo callbackInfo = {};
     callbackInfo.mode = callbackMode;
 
     callbackInfo.callback = [](WGPUMapAsyncStatus status, ::WGPUStringView message, void* callback_param, void*) {
-        JGPU::WGPUBufferMapCallback* cback = reinterpret_cast<JGPU::WGPUBufferMapCallback*>(callback_param);
-        cback->OnCallback(status, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUBufferMapCallbackRegistration::dispatch(callback_param, status, JGPU::WGPUStringView(message).GetString());
     };
-    callbackInfo.userdata1 = reinterpret_cast<void*>(callback);
+    callbackInfo.userdata1 = callback->userdata();
     callbackInfo.userdata2 = NULL;
 
     JGPU::WGPUFuture temp;
@@ -3989,17 +3939,18 @@ JGPU::WGPUFuture JGPU::WGPUBuffer::MapAsync(WGPUMapMode mode, int offset, int si
 
 void JGPU::WGPUBuffer::GetConstMappedRange(int offset, int size, void* bufferOut) {
     uint8_t* bufferData = (uint8_t*) wgpuBufferGetConstMappedRange(Get(), offset, size);
+    if (!bufferData) throw std::out_of_range("Invalid mapped read range");
     std::memcpy(bufferOut, bufferData, size);
 }
 
 WGPUByteBuffer& JGPU::WGPUBuffer::GetMappedRange(int offset, int size) {
     uint8_t* bufferData = (uint8_t*) wgpuBufferGetMappedRange(Get(), offset, size);
-    static WGPUByteBuffer temp;
-    temp.buffer = bufferData;
-    temp._limit = size;
-    temp._capacity = size;
-    temp._shouldDeleteBuffer = false;
-    return temp;
+    if (!bufferData) throw std::out_of_range("Invalid mapped write range");
+    mapped.buffer = bufferData;
+    mapped._position = 0;
+    mapped._limit = mapped._capacity = size;
+    mapped._shouldDeleteBuffer = false;
+    return mapped;
 }
 
 void JGPU::WGPUBuffer::SetLabel(const char* value) {
@@ -4008,6 +3959,7 @@ void JGPU::WGPUBuffer::SetLabel(const char* value) {
 }
 
 void JGPU::WGPUBuffer::Destroy() {
+    invalidateMapping();
     wgpuBufferDestroy(Get());
 }
 
@@ -4057,7 +4009,7 @@ void JGPU::WGPUComputePipeline::AddRef() {
 }
 
 void JGPU::WGPUComputePipeline::Release() {
-    wgpuComputePipelineRelease(Get());
+    if (Get()) wgpuComputePipelineRelease(std::exchange(Get(), nullptr));
 }
 
 void JGPU::WGPUComputePipeline::SetLabel(const char* value) {
@@ -4098,26 +4050,25 @@ void JGPU::WGPUAdapter::AddRef() {
 }
 
 void JGPU::WGPUAdapter::Release() {
-    wgpuAdapterRelease(Get());
+    if (Get()) wgpuAdapterRelease(std::exchange(Get(), nullptr));
 }
 
-void JGPU::WGPUAdapter::RequestDevice(JGPU::WGPUDeviceDescriptor* descriptor, WGPUCallbackMode mode, JGPU::WGPURequestDeviceCallback* callback, JGPU::WGPUUncapturedErrorCallback* errorCallback) {
+void JGPU::WGPUAdapter::RequestDevice(JGPU::WGPUDeviceDescriptor* descriptor, WGPUCallbackMode mode, JGPU::WGPURequestDeviceCallbackRegistration* callback, JGPU::WGPUUncapturedErrorCallbackRegistration* errorCallback) {
     descriptor->Get().uncapturedErrorCallbackInfo.callback = [](const ::WGPUDevice* device, WGPUErrorType type, ::WGPUStringView message, void* callback_param, void* userdata_param) {
-        JGPU::WGPUUncapturedErrorCallback* cback = reinterpret_cast<JGPU::WGPUUncapturedErrorCallback*>(callback_param);
-        cback->OnCallback(type, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUUncapturedErrorCallbackRegistration::dispatch(callback_param, type, JGPU::WGPUStringView(message).GetString());
     };
-    descriptor->Get().uncapturedErrorCallbackInfo.userdata1 = reinterpret_cast<void*>(errorCallback);
+    descriptor->Get().uncapturedErrorCallbackInfo.userdata1 = errorCallback->userdata();
     descriptor->Get().uncapturedErrorCallbackInfo.userdata2 = NULL;
 
     WGPURequestDeviceCallbackInfo callbackInfo = {};
     callbackInfo.mode = mode;
     callbackInfo.callback = [](WGPURequestDeviceStatus status, ::WGPUDevice dev, ::WGPUStringView message, void* callback_param, void*) {
-        JGPU::WGPURequestDeviceCallback* cback = reinterpret_cast<JGPU::WGPURequestDeviceCallback*>(callback_param);
-        JGPU::WGPUDevice* device = new JGPU::WGPUDevice();
-        device->Set(dev);
-        cback->OnCallback(status, device, JGPU::WGPUStringView(message).GetString().c_str());
+        JGPU::WGPUDevice result;
+        result.Set(dev);
+        JGPU::WGPURequestDeviceCallbackRegistration::dispatch(callback_param, status, &result, JGPU::WGPUStringView(message).GetString());
+        if (result.Get()) wgpuDeviceRelease(result.Get());
     };
-    callbackInfo.userdata1 = reinterpret_cast<void*>(callback);
+    callbackInfo.userdata1 = callback->userdata();
     callbackInfo.userdata2 = NULL;
     const ::WGPUDeviceDescriptor* desc = &descriptor->Get();
     auto result = wgpuAdapterRequestDevice(Get(), desc, callbackInfo);
@@ -4147,7 +4098,7 @@ void JGPU::WGPUSurface::AddRef() {
 }
 
 void JGPU::WGPUSurface::Release() {
-    wgpuSurfaceRelease(Get());
+    if (Get()) wgpuSurfaceRelease(std::exchange(Get(), nullptr));
 }
 
 void JGPU::WGPUSurface::Unconfigure() {

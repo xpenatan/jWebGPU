@@ -9,8 +9,5 @@ java {
 }
 
 dependencies {
-    implementation(libs.jParserLoaderCore)
-    implementation(libs.jParserApiCore)
-    implementation(libs.jParserRuntimeBase)
-    implementation(libs.jParserRuntimeCore)
+    compileOnly(project(":webgpu:core"))
 }

@@ -1,6 +1,13 @@
 #pragma once
 
-#include "RuntimeHelper.h"
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <mutex>
+#include <stdexcept>
+#include <unordered_map>
+#include <utility>
 #include <memory>
 #include <string>
 #include <vector>
@@ -285,7 +292,7 @@ class WGPUFloatBuffer {
         WGPUFloatBuffer() : parent(NULL) {}
         WGPUByteBuffer& getByteBuffer();
         void put(int index, float value);
-        void put(const float* values, int offset, int size);
+        void put(const std::vector<float>& values, int offset, int size);
         float get(int index);
         void put(float value);
         float get();
@@ -438,19 +445,16 @@ class WGPUByteBuffer {
 
 class STBImage {
     public:
-        ~STBImage() {
-            delete pixel;
-        }
-
-        uint32_t width;
-        uint32_t height;
-        uint32_t format;
-        WGPUByteBuffer* pixel;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t format = 0;
+        WGPUByteBuffer pixel;
+        bool loadImage(WGPUByteBuffer* buffer, int desiredChannels = 0);
 
         int GetWidth() { return width; }
         int GetHeight() { return height; }
         int GetFormat() { return format; }
-        WGPUByteBuffer* GetPixels() { return pixel; }
+        WGPUByteBuffer* GetPixels() { return &pixel; }
 };
 
 class WGPUAndroidWindow {
@@ -699,6 +703,14 @@ class WGPUObjectBase {
         return &mHandle;
     }
 
+    // Only exposed on asynchronous result types. Move the native reference
+    // out of the borrowed callback frame into an empty, owned wrapper.
+    bool takeFrom(Derived* source) {
+        if (mHandle || !source->Get()) return false;
+        mHandle = std::exchange(source->Get(), nullptr);
+        return true;
+    }
+
     void Set(CType handle) {
         mHandle = handle;
     }
@@ -708,86 +720,50 @@ class WGPUObjectBase {
     }
 };
 
-class WGPUCompilationInfoCallback {
-    public:
-        virtual ~WGPUCompilationInfoCallback() = default;
-        virtual void OnCallback(WGPUCompilationInfoRequestStatus status, JGPU::WGPUCompilationInfo* compilationInfo) {
-            onCallback(status, compilationInfo);
+// WebGPU may notify from another thread or after cancellation. Never put a
+// wrapper pointer in userdata. Closing a registration retires its token.
+template<typename... Args>
+class CallbackRegistration {
+    using Listener = std::function<void(Args...)>;
+    inline static std::mutex mutex;
+    inline static std::unordered_map<uintptr_t, Listener> listeners;
+    inline static uintptr_t next = 0;
+    uintptr_t token = 0;
+public:
+    void setCallback(Listener listener) {
+        std::lock_guard<std::mutex> lock(mutex);
+        listeners.erase(token);
+        token = listener ? ++next : 0;
+        if (token) listeners.emplace(token, std::move(listener));
+    }
+    ~CallbackRegistration() { setCallback({}); }
+    void* userdata() const { return reinterpret_cast<void*>(token); }
+
+    static void dispatch(void* data, Args... args) noexcept {
+        try {
+            Listener listener;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                auto it = listeners.find(reinterpret_cast<uintptr_t>(data));
+                if (it == listeners.end()) return;
+                listener = it->second;
+            }
+            listener(args...);
+        } catch (const std::exception& error) {
+            // Exceptions cannot cross the WebGPU C callback boundary.
+            std::fprintf(stderr, "jWebGPU callback failed: %s\n", error.what());
         }
-        virtual void onCallback(WGPUCompilationInfoRequestStatus status, JGPU::WGPUCompilationInfo* compilationInfo) {}
+    }
 };
 
-class WGPURequestAdapterCallback {
-    public:
-        virtual ~WGPURequestAdapterCallback() = default;
-        virtual void OnCallback(WGPURequestAdapterStatus status, JGPU::WGPUAdapter* adapter, const char* message) {
-            onCallback(status, adapter, message);
-        }
-        virtual void onCallback(WGPURequestAdapterStatus status, JGPU::WGPUAdapter* adapter, const char* message) {}
-};
-
-class WGPURequestDeviceCallback {
-    public:
-        virtual ~WGPURequestDeviceCallback() = default;
-        virtual void OnCallback(WGPURequestDeviceStatus status, JGPU::WGPUDevice* device, const char* message) {
-            onCallback(status, device, message);
-        }
-        virtual void onCallback(WGPURequestDeviceStatus status, JGPU::WGPUDevice* device, const char* message) {}
-};
-
-// Keep the callback alive until completion. The recipient owns the returned wrapper;
-// release its native pipeline (when valid), then dispose the wrapper.
-class WGPUCreateComputePipelineAsyncCallback {
-    public:
-        virtual ~WGPUCreateComputePipelineAsyncCallback() = default;
-        virtual void OnCallback(WGPUCreatePipelineAsyncStatus status, JGPU::WGPUComputePipeline* pipeline, const char* message) {
-            onCallback(status, pipeline, message);
-        }
-        virtual void onCallback(WGPUCreatePipelineAsyncStatus status, JGPU::WGPUComputePipeline* pipeline, const char* message) {}
-};
-
-// Keep the callback alive until completion. The recipient owns the returned wrapper;
-// release its native pipeline (when valid), then dispose the wrapper.
-class WGPUCreateRenderPipelineAsyncCallback {
-    public:
-        virtual ~WGPUCreateRenderPipelineAsyncCallback() = default;
-        virtual void OnCallback(WGPUCreatePipelineAsyncStatus status, JGPU::WGPURenderPipeline* pipeline, const char* message) {
-            onCallback(status, pipeline, message);
-        }
-        virtual void onCallback(WGPUCreatePipelineAsyncStatus status, JGPU::WGPURenderPipeline* pipeline, const char* message) {}
-};
-
-// Caller-owned through device/child-object/native-call teardown and pending notifications.
-// Never delete inside the callback. Native-thread delivery must not reenter WebGPU.
-// wgpu-native 29 ignores mode, may repeat loss-error callbacks, and does not guarantee
-// notification on destroy/failed creation/instance release. Dawn/browser honor mode.
-// Message storage is valid only for the call; generated Java bindings copy it into a String.
-class WGPUDeviceLostCallback {
-    public:
-        virtual ~WGPUDeviceLostCallback() = default;
-        virtual void OnCallback(WGPUDeviceLostReason reason, const char* message) {
-            onCallback(reason, message);
-        }
-        virtual void onCallback(WGPUDeviceLostReason reason, const char* message) {}
-};
-
-class WGPUUncapturedErrorCallback {
-    public:
-        virtual ~WGPUUncapturedErrorCallback() = default;
-        virtual void OnCallback(WGPUErrorType errorType, const char* message) {
-            onCallback(errorType, message);
-        }
-        virtual void onCallback(WGPUErrorType errorType, const char* message) {}
-};
-
-class WGPUBufferMapCallback {
-    public:
-        virtual ~WGPUBufferMapCallback() = default;
-        virtual void OnCallback(WGPUMapAsyncStatus status, const char* message) {
-            onCallback(status, message);
-        }
-        virtual void onCallback(WGPUMapAsyncStatus status, const char* message) {}
-};
+using WGPUCompilationInfoCallbackRegistration = CallbackRegistration<WGPUCompilationInfoRequestStatus, WGPUCompilationInfo*>;
+using WGPURequestAdapterCallbackRegistration = CallbackRegistration<WGPURequestAdapterStatus, WGPUAdapter*, std::string>;
+using WGPURequestDeviceCallbackRegistration = CallbackRegistration<WGPURequestDeviceStatus, WGPUDevice*, std::string>;
+using WGPUCreateComputePipelineAsyncCallbackRegistration = CallbackRegistration<WGPUCreatePipelineAsyncStatus, WGPUComputePipeline*, std::string>;
+using WGPUCreateRenderPipelineAsyncCallbackRegistration = CallbackRegistration<WGPUCreatePipelineAsyncStatus, WGPURenderPipeline*, std::string>;
+using WGPUDeviceLostCallbackRegistration = CallbackRegistration<WGPUDeviceLostReason, std::string>;
+using WGPUUncapturedErrorCallbackRegistration = CallbackRegistration<WGPUErrorType, std::string>;
+using WGPUBufferMapCallbackRegistration = CallbackRegistration<WGPUMapAsyncStatus, std::string>;
 
 class WGPUStringView : public WGPUObjectBase<WGPUStringView, ::WGPUStringView> {
     public:
@@ -877,17 +853,9 @@ class WGPULimits : public WGPUObjectBase<WGPULimits, ::WGPULimits> {
 };
 
 class WGPUBufferBindingLayout : public WGPUObjectBase<WGPUBufferBindingLayout, ::WGPUBufferBindingLayout*> {
+        ::WGPUBufferBindingLayout storage{};
     public:
-        static WGPUBufferBindingLayout* Obtain();
-    public:
-        WGPUBufferBindingLayout() {
-            static ::WGPUBufferBindingLayout temp;
-            temp = ::WGPUBufferBindingLayout{};
-            Set(&temp);
-        }
-        WGPUBufferBindingLayout(::WGPUBufferBindingLayout* obj) {
-            Set(obj);
-        }
+        WGPUBufferBindingLayout() { WGPUObjectBase::Set(&storage); }
         void SetNextInChain(WGPUChainedStruct* chainedStruct);
         void SetType(WGPUBufferBindingType type);
         void SetHasDynamicOffset(int hasDynamicOffset);
@@ -895,33 +863,17 @@ class WGPUBufferBindingLayout : public WGPUObjectBase<WGPUBufferBindingLayout, :
 };
 
 class WGPUSamplerBindingLayout : public WGPUObjectBase<WGPUSamplerBindingLayout, ::WGPUSamplerBindingLayout*> {
+        ::WGPUSamplerBindingLayout storage{};
     public:
-        static WGPUSamplerBindingLayout* Obtain();
-    public:
-        WGPUSamplerBindingLayout() {
-            static ::WGPUSamplerBindingLayout temp;
-            temp = ::WGPUSamplerBindingLayout{};
-            Set(&temp);
-        }
-        WGPUSamplerBindingLayout(::WGPUSamplerBindingLayout* obj) {
-            Set(obj);
-        }
+        WGPUSamplerBindingLayout() { WGPUObjectBase::Set(&storage); }
         void SetNextInChain(WGPUChainedStruct* chainedStruct);
         void SetType(WGPUSamplerBindingType type);
 };
 
 class WGPUTextureBindingLayout : public WGPUObjectBase<WGPUTextureBindingLayout, ::WGPUTextureBindingLayout*> {
+        ::WGPUTextureBindingLayout storage{};
     public:
-        static WGPUTextureBindingLayout* Obtain();
-    public:
-        WGPUTextureBindingLayout() {
-            static ::WGPUTextureBindingLayout temp;
-            temp = ::WGPUTextureBindingLayout{};
-            Set(&temp);
-        }
-        WGPUTextureBindingLayout(::WGPUTextureBindingLayout* obj) {
-            Set(obj);
-        }
+        WGPUTextureBindingLayout() { WGPUObjectBase::Set(&storage); }
         void SetNextInChain(WGPUChainedStruct* chainedStruct);
         void SetSampleType(WGPUTextureSampleType sampleType);
         void SetViewDimension(WGPUTextureViewDimension viewDimension);
@@ -929,17 +881,9 @@ class WGPUTextureBindingLayout : public WGPUObjectBase<WGPUTextureBindingLayout,
 };
 
 class WGPUStorageTextureBindingLayout : public WGPUObjectBase<WGPUStorageTextureBindingLayout, ::WGPUStorageTextureBindingLayout*> {
+        ::WGPUStorageTextureBindingLayout storage{};
     public:
-        static WGPUStorageTextureBindingLayout* Obtain();
-    public:
-        WGPUStorageTextureBindingLayout() {
-            static ::WGPUStorageTextureBindingLayout temp;
-            temp = ::WGPUStorageTextureBindingLayout{};
-            Set(&temp);
-        }
-        WGPUStorageTextureBindingLayout(::WGPUStorageTextureBindingLayout* obj) {
-            Set(obj);
-        }
+        WGPUStorageTextureBindingLayout() { WGPUObjectBase::Set(&storage); }
         void SetNextInChain(WGPUChainedStruct* chainedStruct);
         void SetAccess(WGPUStorageTextureAccess access);
         void SetFormat(WGPUTextureFormat format);
@@ -947,6 +891,10 @@ class WGPUStorageTextureBindingLayout : public WGPUObjectBase<WGPUStorageTexture
 };
 
 class WGPUBindGroupLayoutEntry : public WGPUObjectBase<WGPUBindGroupLayoutEntry, ::WGPUBindGroupLayoutEntry> {
+        WGPUTextureBindingLayout textureView;
+        WGPUStorageTextureBindingLayout storageTextureView;
+        WGPUSamplerBindingLayout samplerView;
+        WGPUBufferBindingLayout bufferView;
     public:
         static WGPUBindGroupLayoutEntry* Obtain();
     public:
@@ -957,10 +905,10 @@ class WGPUBindGroupLayoutEntry : public WGPUObjectBase<WGPUBindGroupLayoutEntry,
         void SetSampler(WGPUSamplerBindingLayout* sampler);
         void SetTexture(WGPUTextureBindingLayout* texture);
         void SetStorageTexture(WGPUStorageTextureBindingLayout* storageTexture);
-        WGPUBufferBindingLayout GetBuffer();
-        WGPUSamplerBindingLayout GetSampler();
-        WGPUStorageTextureBindingLayout GetStorageTexture();
-        WGPUTextureBindingLayout GetTexture();
+        WGPUBufferBindingLayout& GetBuffer();
+        WGPUSamplerBindingLayout& GetSampler();
+        WGPUStorageTextureBindingLayout& GetStorageTexture();
+        WGPUTextureBindingLayout& GetTexture();
 };
 
 class WGPURequestAdapterOptions : public WGPUObjectBase<WGPURequestAdapterOptions, ::WGPURequestAdapterOptions> {
@@ -1033,13 +981,14 @@ class WGPUVertexState : public WGPUObjectBase<WGPUVertexState, ::WGPUVertexState
 };
 
 class WGPUShaderSourceWGSL : public WGPUObjectBase<WGPUShaderSourceWGSL, ::WGPUShaderSourceWGSL> {
+        WGPUChainedStruct chainView;
     private:
         std::string codeStorage;
     public:
         static WGPUShaderSourceWGSL* Obtain();
     public:
         void SetCode(const char* value);
-        WGPUChainedStruct GetChain();
+        WGPUChainedStruct& GetChain();
 };
 
 class WGPUBlendComponent : public WGPUObjectBase<WGPUBlendComponent, ::WGPUBlendComponent*> {
@@ -1053,11 +1002,13 @@ class WGPUBlendComponent : public WGPUObjectBase<WGPUBlendComponent, ::WGPUBlend
 };
 
 class WGPUBlendState : public WGPUObjectBase<WGPUBlendState, ::WGPUBlendState> {
+        WGPUBlendComponent alphaView;
+        WGPUBlendComponent colorView;
     public:
         static WGPUBlendState* Obtain();
     public:
-        WGPUBlendComponent GetColor();
-        WGPUBlendComponent GetAlpha();
+        WGPUBlendComponent& GetColor();
+        WGPUBlendComponent& GetAlpha();
 };
 
 class WGPUColorTargetState : public WGPUObjectBase<WGPUColorTargetState, ::WGPUColorTargetState> {
@@ -1072,6 +1023,7 @@ class WGPUColorTargetState : public WGPUObjectBase<WGPUColorTargetState, ::WGPUC
 
 class WGPUFragmentState : public WGPUObjectBase<WGPUFragmentState, ::WGPUFragmentState> {
     private:
+        ::WGPUColorTargetState targets[4]{};
         std::string entryPointStorage;
     public:
         static WGPUFragmentState* Obtain();
@@ -1105,6 +1057,8 @@ class WGPUStencilFaceState : public WGPUObjectBase<WGPUStencilFaceState, ::WGPUS
 };
 
 class WGPUDepthStencilState : public WGPUObjectBase<WGPUDepthStencilState, ::WGPUDepthStencilState> {
+        WGPUStencilFaceState stencilBackView;
+        WGPUStencilFaceState stencilFrontView;
     public:
         static WGPUDepthStencilState* Obtain();
     public:
@@ -1117,8 +1071,8 @@ class WGPUDepthStencilState : public WGPUObjectBase<WGPUDepthStencilState, ::WGP
         void SetStencilReadMask(int stencilReadMask);
         void SetStencilWriteMask(int stencilWriteMask);
         void SetDepthBias(int depthBias);
-        WGPUStencilFaceState GetStencilFront();
-        WGPUStencilFaceState GetStencilBack();
+        WGPUStencilFaceState& GetStencilFront();
+        WGPUStencilFaceState& GetStencilBack();
 };
 
 class WGPUMultisampleState : public WGPUObjectBase<WGPUMultisampleState, ::WGPUMultisampleState*> {
@@ -1130,17 +1084,9 @@ class WGPUMultisampleState : public WGPUObjectBase<WGPUMultisampleState, ::WGPUM
 };
 
 class WGPUColor : public WGPUObjectBase<WGPUColor, ::WGPUColor*> {
+        ::WGPUColor storage{};
     public:
-        static WGPUColor* Obtain();
-    public:
-        WGPUColor() {
-            static ::WGPUColor temp;
-            temp = ::WGPUColor{};
-            Set(&temp);
-        }
-        WGPUColor(::WGPUColor* color) {
-            Set(color);
-        }
+        WGPUColor() { WGPUObjectBase::Set(&storage); }
         void SetColor(float r, float g, float b, float a);
         float GetR();
         float GetG();
@@ -1185,17 +1131,9 @@ class WGPUPassTimestampWrites : public WGPUObjectBase<WGPUPassTimestampWrites, :
 };
 
 class WGPUOrigin3D : public WGPUObjectBase<WGPUOrigin3D, ::WGPUOrigin3D*> {
+        ::WGPUOrigin3D storage{};
     public:
-        static WGPUOrigin3D* Obtain();
-    public:
-        WGPUOrigin3D() {
-            static ::WGPUOrigin3D temp;
-            temp = ::WGPUOrigin3D{};
-            WGPUObjectBase::Set(&temp);
-        }
-        WGPUOrigin3D(::WGPUOrigin3D* ptr) {
-            WGPUObjectBase::Set(ptr);
-        }
+        WGPUOrigin3D() { WGPUObjectBase::Set(&storage); }
 
         void Set(int x, int y, int z);
         void SetX(int value);
@@ -1204,27 +1142,20 @@ class WGPUOrigin3D : public WGPUObjectBase<WGPUOrigin3D, ::WGPUOrigin3D*> {
 };
 
 class WGPUTexelCopyTextureInfo : public WGPUObjectBase<WGPUTexelCopyTextureInfo, ::WGPUTexelCopyTextureInfo> {
+        WGPUOrigin3D originView;
     public:
         static WGPUTexelCopyTextureInfo* Obtain();
     public:
         void SetTexture(WGPUTexture* texture);
         void SetMipLevel(int mipLevel);
-        WGPUOrigin3D GetOrigin();
+        WGPUOrigin3D& GetOrigin();
         void SetAspect(WGPUTextureAspect aspect);
 };
 
 class WGPUExtent3D : public WGPUObjectBase<WGPUExtent3D, ::WGPUExtent3D*> {
+        ::WGPUExtent3D storage{};
     public:
-        static WGPUExtent3D* Obtain();
-    public:
-        WGPUExtent3D() {
-            static ::WGPUExtent3D temp;
-            temp = ::WGPUExtent3D{};
-            Set(&temp);
-        }
-        WGPUExtent3D(::WGPUExtent3D* ptr) {
-            Set(ptr);
-        }
+        WGPUExtent3D() { WGPUObjectBase::Set(&storage); }
 
         void SetWidth(int width);
         void SetHeight(int height);
@@ -1232,23 +1163,16 @@ class WGPUExtent3D : public WGPUObjectBase<WGPUExtent3D, ::WGPUExtent3D*> {
 };
 
 class WGPUTexelCopyBufferLayout : public WGPUObjectBase<WGPUTexelCopyBufferLayout, ::WGPUTexelCopyBufferLayout*> {
+        ::WGPUTexelCopyBufferLayout storage{};
     public:
-        static WGPUTexelCopyBufferLayout* Obtain();
-    public:
-        WGPUTexelCopyBufferLayout() {
-            static ::WGPUTexelCopyBufferLayout temp;
-            temp = ::WGPUTexelCopyBufferLayout{};
-            Set(&temp);
-        }
-        WGPUTexelCopyBufferLayout(::WGPUTexelCopyBufferLayout* ptr) {
-            Set(ptr);
-        }
+        WGPUTexelCopyBufferLayout() { WGPUObjectBase::Set(&storage); }
         void SetOffset(int offset);
         void SetBytesPerRow(int bytesPerRow);
         void SetRowsPerImage(int rowsPerImage);
 };
 
 class WGPUTexelCopyBufferInfo : public WGPUObjectBase<WGPUTexelCopyBufferInfo, ::WGPUTexelCopyBufferInfo> {
+        WGPUTexelCopyBufferLayout layoutView;
     private:
         std::unique_ptr<WGPUBuffer> buffer;
     public:
@@ -1256,7 +1180,7 @@ class WGPUTexelCopyBufferInfo : public WGPUObjectBase<WGPUTexelCopyBufferInfo, :
     public:
         WGPUTexelCopyBufferInfo();
         ~WGPUTexelCopyBufferInfo();
-        WGPUTexelCopyBufferLayout GetLayout();
+        WGPUTexelCopyBufferLayout& GetLayout();
         WGPUBuffer* GetBuffer();
         void SetBuffer(WGPUBuffer* buffer);
 };
@@ -1285,6 +1209,7 @@ class WGPUSurfaceCapabilities : public WGPUObjectBase<WGPUSurfaceCapabilities, :
 };
 
 class WGPURenderPassColorAttachment : public WGPUObjectBase<WGPURenderPassColorAttachment, ::WGPURenderPassColorAttachment> {
+        WGPUColor clearValueView;
     public:
         static WGPURenderPassColorAttachment* Obtain();
     public:
@@ -1296,7 +1221,7 @@ class WGPURenderPassColorAttachment : public WGPUObjectBase<WGPURenderPassColorA
         void SetLoadOp(WGPULoadOp loadOp);
         void SetStoreOp(WGPUStoreOp storeOp);
         void SetDepthSlice(int depthSlice);
-        WGPUColor GetClearValue();
+        WGPUColor& GetClearValue();
 };
 
 class WGPUSurfaceTexture : public WGPUObjectBase<WGPUSurfaceTexture, ::WGPUSurfaceTexture> {
@@ -1351,6 +1276,7 @@ class WGPUCompilationInfo : public WGPUObjectBase<WGPUCompilationInfo, ::WGPUCom
 class WGPUCompilationMessage : public WGPUObjectBase<WGPUCompilationMessage, ::WGPUCompilationMessage> {
     public:
         static WGPUCompilationMessage* Obtain();
+        std::string message;
     public:
         std::string GetMessage();
         WGPUCompilationMessageType GetType();
@@ -1534,7 +1460,7 @@ class WGPUDeviceDescriptor : public WGPUObjectBase<WGPUDeviceDescriptor, ::WGPUD
         void SetRequiredLimits(WGPULimits* limits);
         void SetRequiredFeatures(WGPUVectorFeatureName* features);
         // Configure before RequestDevice. nullptr clears only future requests from this descriptor.
-        void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback* callback);
+        void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallbackRegistration* callback);
         // Borrowed from this descriptor; do not delete or use after its reset/destruction.
         WGPUQueueDescriptor* GetDefaultQueue();
 };
@@ -1550,6 +1476,8 @@ class WGPUShaderModuleDescriptor : public WGPUObjectBase<WGPUShaderModuleDescrip
 };
 
 class WGPURenderPipelineDescriptor : public WGPUObjectBase<WGPURenderPipelineDescriptor, ::WGPURenderPipelineDescriptor> {
+        WGPUMultisampleState multisampleView;
+        WGPUPrimitiveState primitiveView;
     private:
         std::string labelStorage;
         WGPUVertexState vertexState;
@@ -1560,10 +1488,10 @@ class WGPURenderPipelineDescriptor : public WGPUObjectBase<WGPURenderPipelineDes
         void SetLabel(const char* value);
         // Borrowed from this descriptor; do not delete or use after its reset/destruction.
         WGPUVertexState* GetVertex();
-        WGPUPrimitiveState GetPrimitive();
+        WGPUPrimitiveState& GetPrimitive();
         void SetFragment(WGPUFragmentState* fragment);
         void SetDepthStencil(WGPUDepthStencilState* depthStencilState);
-        WGPUMultisampleState GetMultisample();
+        WGPUMultisampleState& GetMultisample();
         void SetLayout(WGPUPipelineLayout* pipelineLayout);
 };
 
@@ -1589,6 +1517,7 @@ class WGPUCommandBufferDescriptor : public WGPUObjectBase<WGPUCommandBufferDescr
 
 class WGPURenderPassDescriptor : public WGPUObjectBase<WGPURenderPassDescriptor, ::WGPURenderPassDescriptor> {
     private:
+        ::WGPURenderPassColorAttachment attachments[4]{};
         std::string labelStorage;
     public:
         static WGPURenderPassDescriptor* Obtain();
@@ -1618,6 +1547,7 @@ class WGPUComputePassDescriptor : public WGPUObjectBase<WGPUComputePassDescripto
 };
 
 class WGPUTextureDescriptor : public WGPUObjectBase<WGPUTextureDescriptor, ::WGPUTextureDescriptor> {
+        WGPUExtent3D sizeView;
     private:
         std::string labelStorage;
     public:
@@ -1627,7 +1557,7 @@ class WGPUTextureDescriptor : public WGPUObjectBase<WGPUTextureDescriptor, ::WGP
         void SetLabel(const char* value);
         void SetUsage(WGPUTextureUsage usage);
         void SetDimension(WGPUTextureDimension dimension);
-        WGPUExtent3D GetSize();
+        WGPUExtent3D& GetSize();
         void SetFormat(WGPUTextureFormat format);
         void SetMipLevelCount(int mipLevelCount);
         void SetSampleCount(int sampleCount);
@@ -1726,7 +1656,7 @@ class WGPUShaderModule : public WGPUObjectBase<WGPUShaderModule, ::WGPUShaderMod
         void AddRef();
         void Release();
         bool IsValid();
-        void SetCallback(WGPUCallbackMode callbackMode, WGPUCompilationInfoCallback* callback);
+        void SetCallback(WGPUCallbackMode callbackMode, WGPUCompilationInfoCallbackRegistration* callback);
 };
 
 class WGPURenderPipeline : public WGPUObjectBase<WGPURenderPipeline, ::WGPURenderPipeline> {
@@ -1801,12 +1731,13 @@ class WGPUInstance : public WGPUObjectBase<WGPUInstance, ::WGPUInstance> {
         void AddRef();
         void Release();
         bool IsValid();
-        void RequestAdapter(WGPURequestAdapterOptions* options, WGPUCallbackMode mode, WGPURequestAdapterCallback* callback);
-        WGPUSurface* CreateWebSurface(const char* canvas);
-        WGPUSurface* CreateWindowsSurface(void * hwnd);
-        WGPUSurface* CreateLinuxSurface(bool isWayland, void * windowOrSurface, void* display);
-        WGPUSurface* CreateMacSurface(void * windowHandle);
-        WGPUSurface* CreateAndroidSurface(WGPUAndroidWindow* window);
+        static WGPUInstance* setupInstance(WGPUInstanceDescriptor* descriptor = nullptr);
+        void RequestAdapter(WGPURequestAdapterOptions* options, WGPUCallbackMode mode, WGPURequestAdapterCallbackRegistration* callback);
+        bool CreateWebSurface(const char* canvas, WGPUSurface* surface);
+        bool CreateWindowsSurface(void * hwnd, WGPUSurface* surface);
+        bool CreateLinuxSurface(bool isWayland, void * windowOrSurface, void* display, WGPUSurface* surface);
+        bool CreateMacSurface(void * windowHandle, WGPUSurface* surface);
+        bool CreateAndroidSurface(WGPUAndroidWindow* window, WGPUSurface* surface);
         void ProcessEvents();
         WGPUWaitStatus WaitAny(WGPUVectorFutureWaitInfo* futureVector, int timeoutNS);
 };
@@ -1871,6 +1802,11 @@ class WGPUCommandEncoder : public WGPUObjectBase<WGPUCommandEncoder, ::WGPUComma
 
 class WGPUBuffer : public WGPUObjectBase<WGPUBuffer, ::WGPUBuffer> {
     private:
+        WGPUByteBuffer mapped;
+        void invalidateMapping() {
+            mapped.buffer = nullptr;
+            mapped._position = mapped._capacity = mapped._limit = 0;
+        }
         std::string labelStorage;
     public:
         void SetLabel(const char* label);
@@ -1879,7 +1815,7 @@ class WGPUBuffer : public WGPUObjectBase<WGPUBuffer, ::WGPUBuffer> {
         void Unmap();
         int GetSize();
         WGPUBufferUsage GetUsage();
-        WGPUFuture MapAsync(WGPUMapMode mode, int offset, int size, WGPUCallbackMode callbackMode, WGPUBufferMapCallback* callback);
+        WGPUFuture MapAsync(WGPUMapMode mode, int offset, int size, WGPUCallbackMode callbackMode, WGPUBufferMapCallbackRegistration* callback);
         void GetConstMappedRange(int offset, int size, void* bufferOut);
         WGPUByteBuffer& GetMappedRange(int offset, int size);
         void Destroy();
@@ -1932,7 +1868,7 @@ class WGPUAdapter : public WGPUObjectBase<WGPUAdapter, ::WGPUAdapter> {
     public:
         void AddRef();
         void Release();
-        void RequestDevice(WGPUDeviceDescriptor* descriptor, WGPUCallbackMode mode, WGPURequestDeviceCallback* callback, WGPUUncapturedErrorCallback* errorCallback);
+        void RequestDevice(WGPUDeviceDescriptor* descriptor, WGPUCallbackMode mode, WGPURequestDeviceCallbackRegistration* callback, WGPUUncapturedErrorCallbackRegistration* errorCallback);
         bool GetInfo(WGPUAdapterInfo* adapterInfo);
         bool HasFeature(WGPUFeatureName featureName);
         WGPUStatus GetLimits(WGPULimits* limits);
@@ -1976,20 +1912,19 @@ class WGPUDevice : public WGPUObjectBase<WGPUDevice, ::WGPUDevice> {
         void Release();
         void CreateBindGroup(WGPUBindGroupDescriptor* descriptor, WGPUBindGroup* valueOut);
         void CreateBindGroupLayout(WGPUBindGroupLayoutDescriptor* descriptor, WGPUBindGroupLayout* valueOut);
-        WGPUBuffer* CreateBuffer(WGPUBufferDescriptor* descriptor);
         void CreateBuffer(WGPUBufferDescriptor* descriptor, WGPUBuffer* valueOut);
         void CreateCommandEncoder(WGPUCommandEncoderDescriptor* descriptor, WGPUCommandEncoder* valueOut);
         void CreateComputePipeline(WGPUComputePipelineDescriptor* descriptor, WGPUComputePipeline* valueOut);
         // Native async pipeline creation is Dawn-only; browser WebGPU is supported through Emscripten.
         // wgpu-native has not implemented this API; the wrapper invokes the callback with InternalError.
-        void CreateComputePipelineAsync(WGPUComputePipelineDescriptor* descriptor, WGPUCallbackMode mode, WGPUCreateComputePipelineAsyncCallback* callback);
+        void CreateComputePipelineAsync(WGPUComputePipelineDescriptor* descriptor, WGPUCallbackMode mode, WGPUCreateComputePipelineAsyncCallbackRegistration* callback);
         void CreatePipelineLayout(WGPUPipelineLayoutDescriptor* descriptor, WGPUPipelineLayout* valueOut);
         void CreateQuerySet(WGPUQuerySetDescriptor* descriptor, WGPUQuerySet* valueOut);
         void CreateRenderBundleEncoder(WGPURenderBundleEncoderDescriptor* descriptor, WGPURenderBundleEncoder* valueOut);
         void CreateRenderPipeline(WGPURenderPipelineDescriptor* pipelineDescriptor, WGPURenderPipeline* valueOut);
         // Native async pipeline creation is Dawn-only; browser WebGPU is supported through Emscripten.
         // wgpu-native has not implemented this API; the wrapper invokes the callback with InternalError.
-        void CreateRenderPipelineAsync(WGPURenderPipelineDescriptor* descriptor, WGPUCallbackMode mode, WGPUCreateRenderPipelineAsyncCallback* callback);
+        void CreateRenderPipelineAsync(WGPURenderPipelineDescriptor* descriptor, WGPUCallbackMode mode, WGPUCreateRenderPipelineAsyncCallbackRegistration* callback);
         void CreateSampler(WGPUSamplerDescriptor* descriptor, WGPUSampler* valueOut);
         void CreateShaderModule(WGPUShaderModuleDescriptor* shaderModuleDescriptor, WGPUShaderModule* valueOut);
         void CreateTexture(WGPUTextureDescriptor* descriptor, WGPUTexture* valueOut);
@@ -2007,6 +1942,4 @@ class WGPU {
     public:
         static WGPUPlatformType GetPlatformType();
         static bool IsDawnBackend();
-        static JGPU::WGPUInstance* SetupInstance(JGPU::WGPUInstanceDescriptor* descriptor = NULL);
-        static STBImage* loadImage(WGPUByteBuffer* buffer, int desiredChannels = 0);
 };

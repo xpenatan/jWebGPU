@@ -6,18 +6,7 @@ plugins {
 val moduleName = "webgpu-core"
 
 dependencies {
-    api(libs.jParserLoaderCore)
-    api(libs.jParserApiCore)
-    compileOnlyApi(libs.jParserRuntimeCore)
-
     testImplementation(libs.junit)
-}
-
-tasks.named("clean") {
-    doFirst {
-        val srcPath = "$projectDir/src/main/java"
-        project.delete(files(srcPath))
-    }
 }
 
 java {

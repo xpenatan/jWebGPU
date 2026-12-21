@@ -6,11 +6,11 @@
 interface WGPU {
     static WGPUPlatformType GetPlatformType();
     static boolean IsDawnBackend();
-    static WGPUInstance SetupInstance(optional WGPUInstanceDescriptor descriptor); //[-NEW_OBJECT]
-    static STBImage loadImage(WGPUByteBuffer buffer, optional long desiredChannels);
 };
 
 interface STBImage {
+    void STBImage();
+    boolean loadImage(WGPUByteBuffer buffer, optional long desiredChannels);
     WGPUByteBuffer GetPixels();
     long GetWidth();
     long GetHeight();
@@ -19,12 +19,12 @@ interface STBImage {
 
 interface WGPUAndroidWindow {
     void WGPUAndroidWindow();
+    void SetWindow(any window);
     void InitLogcat();
 };
 
 interface WGPUByteBuffer {
     void WGPUByteBuffer(long capacity);
-    static WGPUByteBuffer Obtain(long capacity);
     void order(WGPUByteOrder order);
     byte get(long index);
     [BindTo="put"] void put__0(byte value);
@@ -52,7 +52,7 @@ interface WGPUFloatBuffer {
     [Ref] WGPUByteBuffer getByteBuffer();
     [BindTo="put"] void put__0(float value);
     [BindTo="put"] void put__1(long index, float value);
-    [BindTo="put"] void put__2(float[] values, long offset, long size); //[-SKIP]
+    [BindTo="put"] void put__2([Const, Ref] NativeFloats values, long offset, long size);
     float get(long index);
     float get();
     long remaining();
@@ -114,8 +114,8 @@ interface WGPUShortBuffer {
 };
 
 enum WGPUByteOrder {
-    "BigEndian",    //[-RENAME=BigEndian]
-    "LittleEndian"  //[-RENAME=LittleEndian]
+    "BigEndian",      //[-RENAME=BigEndian]
+    "LittleEndian"    //[-RENAME=LittleEndian]
 };
 
 enum WGPUPlatformType {
@@ -136,7 +136,6 @@ interface WGPUVectorCommandBuffer {
     long size();
     void clear();
     void push_back([Ref] WGPUCommandBuffer entry);
-    static WGPUVectorCommandBuffer Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -145,7 +144,6 @@ interface WGPUVectorFutureWaitInfo {
     long size();
     void clear();
     void push_back([Ref] WGPUFutureWaitInfo entry);
-    static WGPUVectorFutureWaitInfo Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -154,7 +152,6 @@ interface WGPUVectorBindGroupEntry {
     long size();
     void clear();
     void push_back([Ref] WGPUBindGroupEntry entry);
-    static WGPUVectorBindGroupEntry Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -163,7 +160,6 @@ interface WGPUVectorColorTargetState {
     long size();
     void clear();
     void push_back([Ref] WGPUColorTargetState colorTargetState);
-    static WGPUVectorColorTargetState Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -172,7 +168,6 @@ interface WGPUVectorFeatureName {
     long size();
     void clear();
     void push_back(WGPUFeatureName featureName);
-    static WGPUVectorFeatureName Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -181,7 +176,6 @@ interface WGPUVectorConstantEntry {
     long size();
     void clear();
     void push_back([Ref] WGPUConstantEntry constantEntry);
-    static WGPUVectorConstantEntry Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -190,7 +184,6 @@ interface WGPUVectorInstanceFeatureName {
     long size();
     void clear();
     void push_back(WGPUInstanceFeatureName featureName);
-    static WGPUVectorInstanceFeatureName Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -199,7 +192,6 @@ interface WGPUVectorInstanceLimits {
     long size();
     void clear();
     void push_back([Ref] WGPUInstanceLimits featureName);
-    static WGPUVectorInstanceLimits Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -208,7 +200,6 @@ interface WGPUVectorVertexBufferLayout {
     long size();
     void clear();
     void push_back([Ref] WGPUVertexBufferLayout vertexBufferLayout);
-    static WGPUVectorVertexBufferLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -218,7 +209,6 @@ interface WGPUVectorTextureFormat {
     void clear();
     void push_back(WGPUTextureFormat textureFormat);
     WGPUTextureFormat get(long index);
-    static WGPUVectorTextureFormat Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -227,7 +217,6 @@ interface WGPUVectorRenderBundle {
     long size();
     void clear();
     void push_back([Ref] WGPURenderBundle renderBundle);
-    static WGPUVectorRenderBundle Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -236,7 +225,6 @@ interface WGPUVectorRenderPassColorAttachment {
     long size();
     void clear();
     void push_back([Ref] WGPURenderPassColorAttachment colorAttachment);
-    static WGPUVectorRenderPassColorAttachment Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -245,7 +233,6 @@ interface WGPUVectorVertexAttribute {
     long size();
     void clear();
     void push_back([Ref] WGPUVertexAttribute colorAttachment);
-    static WGPUVectorVertexAttribute Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -254,7 +241,6 @@ interface WGPUVectorBindGroupLayout {
     long size();
     void clear();
     void push_back([Ref] WGPUBindGroupLayout groupLayout);
-    static WGPUVectorBindGroupLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -263,7 +249,6 @@ interface WGPUVectorBindGroupLayoutEntry {
     long size();
     void clear();
     void push_back([Ref] WGPUBindGroupLayoutEntry groupLayout);
-    static WGPUVectorBindGroupLayoutEntry Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -273,122 +258,161 @@ interface WGPUVectorInt {
     void clear();
     void push_back(long value);
     long get(long index);
-    static WGPUVectorInt Obtain();
 };
 
 // ################################### CALLBACKS ###################################
 
-[Prefix="JGPU::"]
 interface WGPUCompilationInfoCallback {
 };
 
 [JSImplementation="WGPUCompilationInfoCallback"]
 interface WGPUCompilationInfoCallbackImpl {
     void WGPUCompilationInfoCallbackImpl();
-    void OnCallback(WGPUCompilationInfoRequestStatus status, WGPUCompilationInfo compilationInfo);
+    void invoke(WGPUCompilationInfoRequestStatus status, WGPUCompilationInfo compilationInfo);
 };
 
 [Prefix="JGPU::"]
+interface WGPUCompilationInfoCallbackRegistration {
+    void WGPUCompilationInfoCallbackRegistration();
+    void setCallback(WGPUCompilationInfoCallback listener);
+};
+
 interface WGPURequestAdapterCallback {
 };
 
 [JSImplementation="WGPURequestAdapterCallback"]
 interface WGPURequestAdapterCallbackImpl {
     void WGPURequestAdapterCallbackImpl();
-    void OnCallback(WGPURequestAdapterStatus status, WGPUAdapter adapter, [Const] DOMString message); //[-NEW_PARAM=adapter]
+    void invoke(WGPURequestAdapterStatus status, WGPUAdapter adapter, [Const] DOMString message);
 };
 
 [Prefix="JGPU::"]
+interface WGPURequestAdapterCallbackRegistration {
+    void WGPURequestAdapterCallbackRegistration();
+    void setCallback(WGPURequestAdapterCallback listener);
+};
+
 interface WGPURequestDeviceCallback {
 };
 
 [JSImplementation="WGPURequestDeviceCallback"]
 interface WGPURequestDeviceCallbackImpl {
     void WGPURequestDeviceCallbackImpl();
-    void OnCallback(WGPURequestDeviceStatus status, WGPUDevice device, [Const] DOMString message); //[-NEW_PARAM=device]
+    void invoke(WGPURequestDeviceStatus status, WGPUDevice device, [Const] DOMString message);
 };
 
 [Prefix="JGPU::"]
+interface WGPURequestDeviceCallbackRegistration {
+    void WGPURequestDeviceCallbackRegistration();
+    void setCallback(WGPURequestDeviceCallback listener);
+};
+
 interface WGPUCreateComputePipelineAsyncCallback {
 };
 
 [JSImplementation="WGPUCreateComputePipelineAsyncCallback"]
 interface WGPUCreateComputePipelineAsyncCallbackImpl {
     void WGPUCreateComputePipelineAsyncCallbackImpl();
-    void OnCallback(WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, [Const] DOMString message); //[-NEW_PARAM=pipeline]
+    void invoke(WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, [Const] DOMString message);
 };
 
 [Prefix="JGPU::"]
+interface WGPUCreateComputePipelineAsyncCallbackRegistration {
+    void WGPUCreateComputePipelineAsyncCallbackRegistration();
+    void setCallback(WGPUCreateComputePipelineAsyncCallback listener);
+};
+
 interface WGPUCreateRenderPipelineAsyncCallback {
 };
 
 [JSImplementation="WGPUCreateRenderPipelineAsyncCallback"]
 interface WGPUCreateRenderPipelineAsyncCallbackImpl {
     void WGPUCreateRenderPipelineAsyncCallbackImpl();
-    void OnCallback(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, [Const] DOMString message); //[-NEW_PARAM=pipeline]
+    void invoke(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, [Const] DOMString message);
+};
+
+[Prefix="JGPU::"]
+interface WGPUCreateRenderPipelineAsyncCallbackRegistration {
+    void WGPUCreateRenderPipelineAsyncCallbackRegistration();
+    void setCallback(WGPUCreateRenderPipelineAsyncCallback listener);
 };
 
 // The caller owns the callback. Keep it alive through device/child-object/native-call
-// teardown and until pending notifications return. Never dispose it inside onCallback.
+// teardown and until pending notifications return. Never dispose it inside invoke.
 // Dawn/browser use the callback mode; spontaneous callbacks may use a native thread.
 // wgpu-native 29 ignores mode and can repeat loss-error callbacks; destruction, failed
 // creation and instance release do not guarantee notification. Do not wait for one to
 // release a fully retired wgpu-native device's callback. Copy state; do not reenter WebGPU.
 // Message bytes are copied into the Java String. No device reference is transferred.
-[Prefix="JGPU::"]
 interface WGPUDeviceLostCallback {
 };
 
 [JSImplementation="WGPUDeviceLostCallback"]
 interface WGPUDeviceLostCallbackImpl {
     void WGPUDeviceLostCallbackImpl();
-    void OnCallback(WGPUDeviceLostReason reason, [Const] DOMString message);
+    void invoke(WGPUDeviceLostReason reason, [Const] DOMString message);
 };
 
 [Prefix="JGPU::"]
+interface WGPUDeviceLostCallbackRegistration {
+    void WGPUDeviceLostCallbackRegistration();
+    void setCallback(WGPUDeviceLostCallback listener);
+};
+
 interface WGPUUncapturedErrorCallback {
 };
 
 [JSImplementation="WGPUUncapturedErrorCallback"]
 interface WGPUUncapturedErrorCallbackImpl {
     void WGPUUncapturedErrorCallbackImpl();
-    void OnCallback(WGPUErrorType errorType, [Const] DOMString message);
+    void invoke(WGPUErrorType errorType, [Const] DOMString message);
 };
 
 [Prefix="JGPU::"]
+interface WGPUUncapturedErrorCallbackRegistration {
+    void WGPUUncapturedErrorCallbackRegistration();
+    void setCallback(WGPUUncapturedErrorCallback listener);
+};
+
 interface WGPUBufferMapCallback {
 };
 
 [JSImplementation="WGPUBufferMapCallback"]
 interface WGPUBufferMapCallbackImpl {
     void WGPUBufferMapCallbackImpl();
-    void OnCallback(WGPUMapAsyncStatus status, [Const] DOMString message);
+    void invoke(WGPUMapAsyncStatus status, [Const] DOMString message);
+};
+
+[Prefix="JGPU::"]
+interface WGPUBufferMapCallbackRegistration {
+    void WGPUBufferMapCallbackRegistration();
+    void setCallback(WGPUBufferMapCallback listener);
 };
 
 // ################################### STRUCTS ###################################
 
 [Prefix="JGPU::"]
 interface WGPUFuture {
+    void WGPUFuture();
 };
 
 [Prefix="JGPU::"]
 interface WGPUFutureWaitInfo {
+    void WGPUFutureWaitInfo();
     void SetFuture(WGPUFuture future);
-    static WGPUFutureWaitInfo Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUAdapterInfo {
     void WGPUAdapterInfo();
-    [Value] NativeString GetVendor();
+    DOMString GetVendor();
     long GetVendorID();
-    [Value] NativeString GetArchitecture();
-    [Value] NativeString GetDevice();
+    DOMString GetArchitecture();
+    DOMString GetDevice();
     long GetDeviceID();
-    [Value] NativeString GetDescription();
+    DOMString GetDescription();
     WGPUBackendType GetBackendType();
     WGPUAdapterType GetAdapterType();
-    static WGPUAdapterInfo Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -488,7 +512,6 @@ interface WGPULimits {
     void SetMaxComputeWorkgroupsPerDimension(long value);
     long GetMaxComputeWorkgroupsPerDimension();
 
-    static WGPULimits Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -499,15 +522,13 @@ interface WGPURequestAdapterOptions {
     void SetPowerPreference(WGPUPowerPreference powerPreference);
     void SetBackendType(WGPUBackendType backendType);
     void SetCompatibleSurface(WGPUSurface compatibleSurface);
-    static WGPURequestAdapterOptions Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUShaderSourceWGSL {
     void WGPUShaderSourceWGSL();
     void SetCode([Const] DOMString code);
-    [Value] WGPUChainedStruct GetChain();
-    static WGPUShaderSourceWGSL Obtain();
+    [Ref] WGPUChainedStruct GetChain();
 };
 
 [Prefix="JGPU::"]
@@ -515,7 +536,6 @@ interface WGPUSupportedFeatures {
     void WGPUSupportedFeatures();
     long GetFeatureCount();
     WGPUFeatureName GetFeatureAt(long index);
-    static WGPUSupportedFeatures Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -531,9 +551,8 @@ interface WGPUBlendComponent {
 [Prefix="JGPU::"]
 interface WGPUBlendState {
     void WGPUBlendState();
-    [Value] WGPUBlendComponent GetColor();
-    [Value] WGPUBlendComponent GetAlpha();
-    static WGPUBlendState Obtain();
+    [Ref] WGPUBlendComponent GetColor();
+    [Ref] WGPUBlendComponent GetAlpha();
 };
 
 [Prefix="JGPU::"]
@@ -553,7 +572,6 @@ interface WGPUFragmentState {
     [BindTo="SetTargets"] void SetTargets__4(WGPUColorTargetState target01, WGPUColorTargetState target02, WGPUColorTargetState target03, WGPUColorTargetState target04);
     void SetModule(WGPUShaderModule shaderModule);
     void SetConstants(WGPUVectorConstantEntry constants);
-    static WGPUFragmentState Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -562,7 +580,6 @@ interface WGPUVertexAttribute {
     void SetFormat(WGPUVertexFormat format);
     void SetOffset(long offset);
     void SetShaderLocation(long shaderLocation);
-    static WGPUVertexAttribute Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -571,7 +588,6 @@ interface WGPUVertexBufferLayout {
     void SetAttributes(WGPUVectorVertexAttribute values);
     void SetArrayStride(long offset);
     void SetStepMode(WGPUVertexStepMode stepMode);
-    static WGPUVertexBufferLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -590,17 +606,14 @@ interface WGPUColorTargetState {
     void SetFormat(WGPUTextureFormat format);
     void SetBlend(WGPUBlendState blendState);
     void SetWriteMask(WGPUColorWriteMask writeMask);
-    static WGPUColorTargetState Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUStencilFaceState {
-//    void WGPUStencilFaceState();
     void SetCompare(WGPUCompareFunction compare);
     void SetFailOp(WGPUStencilOperation failOp);
     void SetDepthFailOp(WGPUStencilOperation depthFailOp);
     void SetPassOp(WGPUStencilOperation passOp);
-//    static WGPUStencilFaceState Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -615,14 +628,12 @@ interface WGPUDepthStencilState {
     void SetStencilReadMask(long stencilReadMask);
     void SetStencilWriteMask(long stencilWriteMask);
     void SetDepthBias(long depthBias);
-    [Value] WGPUStencilFaceState GetStencilFront();
-    [Value] WGPUStencilFaceState GetStencilBack();
-    static WGPUDepthStencilState Obtain();
+    [Ref] WGPUStencilFaceState GetStencilFront();
+    [Ref] WGPUStencilFaceState GetStencilBack();
 };
 
 [Prefix="JGPU::"]
 interface WGPUMultisampleState {
-    void WGPUMultisampleState();
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetCount(long count);
     void SetMask(long mask);
@@ -650,15 +661,14 @@ interface WGPURenderPassDepthStencilAttachment {
     void SetStencilStoreOp(WGPUStoreOp storeOp);
     void SetStencilClearValue(long stencilClearValue);
     void SetStencilReadOnly(boolean stencilReadOnly);
-    static WGPURenderPassDepthStencilAttachment Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUPassTimestampWrites {
+    void WGPUPassTimestampWrites();
     void SetQuerySet(WGPUQuerySet value);
     void SetBeginningOfPassWriteIndex(long value);
     void SetEndOfPassWriteIndex(long value);
-    static WGPUPassTimestampWrites Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -673,7 +683,6 @@ interface WGPUColor {
     float GetG();
     float GetB();
     float GetA();
-    static WGPUColor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -685,9 +694,8 @@ interface WGPURenderPassColorAttachment {
     void SetResolveTarget(WGPUTextureView textureView);
     void SetLoadOp(WGPULoadOp loadOp);
     void SetStoreOp(WGPUStoreOp storeOp);
-    [Value] WGPUColor GetClearValue();
+    [Ref] WGPUColor GetClearValue();
     void SetDepthSlice(long depthSlice);
-    static WGPURenderPassColorAttachment Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -695,14 +703,12 @@ interface WGPUSurfaceTexture {
     void WGPUSurfaceTexture();
     void GetTexture(WGPUTexture texture);
     WGPUSurfaceGetCurrentTextureStatus GetStatus();
-    static WGPUSurfaceTexture Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUSurfaceCapabilities {
     void WGPUSurfaceCapabilities();
     [Value] WGPUVectorTextureFormat GetFormats();
-    static WGPUSurfaceCapabilities Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -717,7 +723,6 @@ interface WGPUSurfaceConfiguration {
     void SetDevice(WGPUDevice device);
     void SetPresentMode(WGPUPresentMode presentMode);
     void SetAlphaMode(WGPUCompositeAlphaMode alphaMode);
-    static WGPUSurfaceConfiguration Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -728,7 +733,7 @@ interface WGPUChainedStruct {
 
 [Prefix="JGPU::"]
 interface WGPUStringView {
-    [Const, Value] NativeString GetString();
+    DOMString GetString();
 };
 
 [Prefix="JGPU::"]
@@ -738,48 +743,40 @@ interface WGPUOrigin3D {
     void SetX(long value);
     void SetY(long value);
     void SetZ(long value);
-    static WGPUOrigin3D Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUTexelCopyTextureInfo {
     void WGPUTexelCopyTextureInfo();
-    any GetPtr(); //[-SKIP]
     void SetTexture(WGPUTexture texture);
     void SetMipLevel(long mipLevel);
-    [Value] WGPUOrigin3D GetOrigin();
+    [Ref] WGPUOrigin3D GetOrigin();
     void SetAspect(WGPUTextureAspect aspect);
-    static WGPUTexelCopyTextureInfo Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUExtent3D {
     void WGPUExtent3D();
-    any Get(); //[-SKIP]
     void SetWidth(long width);
     void SetHeight(long height);
     void SetDepthOrArrayLayers(long depthOrArrayLayers);
-    static WGPUExtent3D Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUTexelCopyBufferLayout {
     void WGPUTexelCopyBufferLayout();
-    any Get(); //[-SKIP]
     void SetOffset(long offset);
     void SetBytesPerRow(long bytesPerRow);
     void SetRowsPerImage(long rowsPerImage);
-    static WGPUTexelCopyBufferLayout Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUTexelCopyBufferInfo {
     void WGPUTexelCopyBufferInfo();
-    [Value] WGPUTexelCopyBufferLayout GetLayout();
+    [Ref] WGPUTexelCopyBufferLayout GetLayout();
     // Borrowed from this descriptor until its reset/disposal; no native reference is acquired.
     WGPUBuffer GetBuffer();
     void SetBuffer(WGPUBuffer buffer);
-    static WGPUTexelCopyBufferInfo Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -792,11 +789,10 @@ interface WGPUBindGroupLayoutEntry {
     void SetSampler(WGPUSamplerBindingLayout sampler);
     void SetTexture(WGPUTextureBindingLayout texture);
     void SetStorageTexture(WGPUStorageTextureBindingLayout storageTexture);
-    [Value] WGPUBufferBindingLayout GetBuffer();
-    [Value] WGPUSamplerBindingLayout GetSampler();
-    [Value] WGPUStorageTextureBindingLayout GetStorageTexture();
-    [Value] WGPUTextureBindingLayout GetTexture();
-    static WGPUBindGroupLayoutEntry Obtain();
+    [Ref] WGPUBufferBindingLayout GetBuffer();
+    [Ref] WGPUSamplerBindingLayout GetSampler();
+    [Ref] WGPUStorageTextureBindingLayout GetStorageTexture();
+    [Ref] WGPUTextureBindingLayout GetTexture();
 };
 
 [Prefix="JGPU::"]
@@ -806,7 +802,6 @@ interface WGPUBufferBindingLayout {
     void SetType(WGPUBufferBindingType type);
     void SetHasDynamicOffset(long hasDynamicOffset);
     void SetMinBindingSize(long minBindingSize);
-    static WGPUBufferBindingLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -814,7 +809,6 @@ interface WGPUSamplerBindingLayout {
     void WGPUSamplerBindingLayout();
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetType(WGPUSamplerBindingType type);
-    static WGPUSamplerBindingLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -824,7 +818,6 @@ interface WGPUTextureBindingLayout {
     void SetSampleType(WGPUTextureSampleType sampleType);
     void SetViewDimension(WGPUTextureViewDimension viewDimension);
     void SetMultisampled(long multisampled);
-    static WGPUTextureBindingLayout Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -834,12 +827,11 @@ interface WGPUStorageTextureBindingLayout {
     void SetAccess(WGPUStorageTextureAccess access);
     void SetFormat(WGPUTextureFormat format);
     void SetViewDimension(WGPUTextureViewDimension viewDimension);
-    static WGPUStorageTextureBindingLayout Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUBindGroupEntry {
-    void WGPUBindGroupEntry ();
+    void WGPUBindGroupEntry();
     void Reset();
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetBinding(long binding);
@@ -848,7 +840,6 @@ interface WGPUBindGroupEntry {
     void SetSize(unsigned long long size);
     void SetSampler(WGPUSampler sampler);
     void SetTextureView(WGPUTextureView textureView);
-    static WGPUBindGroupEntry Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -856,13 +847,11 @@ interface WGPURenderPassMaxDrawCount  {
     void WGPURenderPassMaxDrawCount ();
     void SetMaxDrawCount(long maxDrawCount);
     long GetMaxDrawCount();
-    static WGPURenderPassMaxDrawCount Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUShaderSourceSPIRV  {
     void WGPUShaderSourceSPIRV ();
-    static WGPUShaderSourceSPIRV Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -870,12 +859,10 @@ interface WGPUSupportedWGSLLanguageFeatures  {
     void WGPUSupportedWGSLLanguageFeatures ();
     long GetFeatureCount();
     WGPUWGSLLanguageFeatureName GetFeatureAt(long index);
-    static WGPUSupportedWGSLLanguageFeatures Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUCompilationInfo  {
-    void WGPUCompilationInfo ();
     long GetMessageCount();
     [Value] WGPUCompilationMessage GetMessage(long index);
 };
@@ -883,13 +870,12 @@ interface WGPUCompilationInfo  {
 [Prefix="JGPU::"]
 interface WGPUCompilationMessage  {
     void WGPUCompilationMessage();
-    [Const, Value] NativeString GetMessage();
+    DOMString GetMessage();
     WGPUCompilationMessageType GetType();
     long GetLineNum();
     long GetLinePos();
     long GetOffset();
     long GetLength();
-    static WGPUCompilationMessage Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -897,7 +883,6 @@ interface WGPUInstanceLimits {
     void WGPUInstanceLimits();
     void SetTimedWaitAnyMaxCount(long timedWaitAnyMaxCount);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
-    static WGPUInstanceLimits Obtain();
 };
 
 // ################################### DESCRIPTOR STRUCTS ###################################
@@ -912,7 +897,6 @@ interface WGPUInstanceDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetRequiredFeatures(WGPUVectorInstanceFeatureName requiredFeatures);
     void SetRequiredLimits(WGPUVectorInstanceLimits requiredLimits);
-    static WGPUInstanceDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -920,7 +904,6 @@ interface WGPURenderBundleDescriptor {
     void WGPURenderBundleDescriptor();
     void SetLabel([Const] DOMString label);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
-    static WGPURenderBundleDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -933,7 +916,6 @@ interface WGPURenderBundleEncoderDescriptor {
     void SetSampleCount(long sampleCount);
     void SetDepthReadOnly(long depthReadOnly);
     void SetStencilReadOnly(long stencilReadOnly);
-    static WGPURenderBundleEncoderDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -943,7 +925,6 @@ interface WGPUQuerySetDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetType(WGPUQueryType type);
     void SetCount(long count);
-    static WGPUQuerySetDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -961,7 +942,6 @@ interface WGPUSamplerDescriptor {
     void SetLodMaxClamp(float lodMaxClamp);
     void SetCompare(WGPUCompareFunction compare);
     void SetMaxAnisotropy(long maxAnisotropy);
-    static WGPUSamplerDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -970,7 +950,6 @@ interface WGPUBindGroupLayoutDescriptor {
     void SetLabel([Const] DOMString label);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetEntries(WGPUVectorBindGroupLayoutEntry entries);
-    static WGPUBindGroupLayoutDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -988,7 +967,6 @@ interface WGPUComputePipelineDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetLayout(WGPUPipelineLayout layout);
     WGPUComputeState GetCompute();
-    static WGPUComputePipelineDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1002,7 +980,6 @@ interface WGPUShaderModuleDescriptor {
     void WGPUShaderModuleDescriptor();
     void SetLabel([Const] DOMString value);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
-    static WGPUShaderModuleDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1012,7 +989,6 @@ interface WGPUBindGroupDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetLayout(WGPUBindGroupLayout layout);
     void SetEntries(WGPUVectorBindGroupEntry entries);
-    static WGPUBindGroupDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1023,7 +999,6 @@ interface WGPUBufferDescriptor {
     void SetUsage(WGPUBufferUsage usage);
     void SetSize(unsigned long long size);
     void SetMappedAtCreation(boolean mappedAtCreation);
-    static WGPUBufferDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1032,7 +1007,6 @@ interface WGPUPipelineLayoutDescriptor {
     void SetLabel([Const] DOMString label);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetBindGroupLayouts(WGPUVectorBindGroupLayout bindGroupLayouts);
-    static WGPUPipelineLayoutDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1045,9 +1019,8 @@ interface WGPUDeviceDescriptor {
     // Register before RequestDevice; descriptor reset/disposal does not cancel the registration.
     // Use AllowProcessEvents (pump the instance) or AllowSpontaneous. NULL clears only this
     // descriptor's next request, not a previously created device's callback.
-    void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallback callback);
+    void SetDeviceLostCallback(WGPUCallbackMode mode, WGPUDeviceLostCallbackRegistration callback);
     WGPUQueueDescriptor GetDefaultQueue();
-    static WGPUDeviceDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1056,12 +1029,11 @@ interface WGPURenderPipelineDescriptor {
     void SetLabel([Const] DOMString value);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     WGPUVertexState GetVertex();
-    [Value] WGPUPrimitiveState GetPrimitive();
+    [Ref] WGPUPrimitiveState GetPrimitive();
     void SetFragment(WGPUFragmentState fragmentState);
     void SetDepthStencil(WGPUDepthStencilState depthStencilState);
-    [Value] WGPUMultisampleState GetMultisample();
+    [Ref] WGPUMultisampleState GetMultisample();
     void SetLayout(WGPUPipelineLayout pipelineLayout);
-    static WGPURenderPipelineDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1069,7 +1041,6 @@ interface WGPUCommandEncoderDescriptor {
     void WGPUCommandEncoderDescriptor();
     void SetLabel([Const] DOMString value);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
-    static WGPUCommandEncoderDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1086,7 +1057,6 @@ interface WGPURenderPassDescriptor {
     void SetDepthStencilAttachment(WGPURenderPassDepthStencilAttachment attachment);
     void SetOcclusionQuerySet(WGPUQuerySet occlusionQuerySet);
     void SetTimestampWrites(WGPUPassTimestampWrites timestampWrites);
-    static WGPURenderPassDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1094,7 +1064,6 @@ interface WGPUCommandBufferDescriptor  {
     void WGPUCommandBufferDescriptor();
     void SetLabel([Const] DOMString value);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
-    static WGPUCommandBufferDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1103,7 +1072,6 @@ interface WGPUComputePassDescriptor {
     void SetLabel([Const] DOMString value);
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetTimestampWrites(WGPUPassTimestampWrites timestampWrites);
-    static WGPUComputePassDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1113,12 +1081,11 @@ interface WGPUTextureDescriptor {
     void SetNextInChain(WGPUChainedStruct chainedStruct);
     void SetUsage(WGPUTextureUsage usage);
     void SetDimension(WGPUTextureDimension dimension);
-    [Value] WGPUExtent3D GetSize();
+    [Ref] WGPUExtent3D GetSize();
     void SetFormat(WGPUTextureFormat format);
     void SetMipLevelCount(long mipLevelCount);
     void SetSampleCount(long sampleCount);
     void SetViewFormats(WGPUVectorTextureFormat viewFormats);
-    static WGPUTextureDescriptor Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1134,7 +1101,6 @@ interface WGPUTextureViewDescriptor {
     void SetArrayLayerCount(long arrayLayerCount);
     void SetAspect(WGPUTextureAspect aspect);
     void SetUsage(WGPUTextureUsage usage);
-    static WGPUTextureViewDescriptor Obtain();
 };
 
 // ################################### OPAQUE POINTER ###################################
@@ -1157,15 +1123,14 @@ interface WGPURenderBundleEncoder {
     void DrawIndexed(long indexCount, long instanceCount, long firstIndex, long baseVertex, long firstInstance);
     void DrawIndirect(WGPUBuffer indirectBuffer, long indirectOffset);
     void DrawIndexedIndirect(WGPUBuffer indirectBuffer, long indirectOffset);
-    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt dynamicOffsets);
-    [BindTo="SetImmediates"] void SetImmediates__0(long offset, octet[] bytes, long dataSize); //[-SKIP]
-    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize);
+    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt? dynamicOffsets);
+    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize); //[-BUFFER=bytes, -LENGTH=dataSize, -ACCESS=read]
     void SetVertexBuffer(long slot, WGPUBuffer buffer, long offset, long size);
     void SetIndexBuffer(WGPUBuffer buffer, WGPUIndexFormat format, long offset, long size);
     void InsertDebugMarker([Const] DOMString label);
     void PopDebugGroup();
     void PushDebugGroup([Const] DOMString label);
-    void Finish(WGPURenderBundleDescriptor descriptor, WGPURenderBundle bundleOut);
+    void Finish(WGPURenderBundleDescriptor? descriptor, WGPURenderBundle bundleOut);
     boolean IsValid();
 };
 
@@ -1175,7 +1140,6 @@ interface WGPUTextureView {
     void SetLabel([Const] DOMString label);
     void Release();
     boolean IsValid();
-    static WGPUTextureView Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1185,9 +1149,8 @@ interface WGPUTexture {
     void CreateView(WGPUTextureViewDescriptor textureViewDescriptor, WGPUTextureView textureView);
     WGPUTextureFormat GetFormat();
     void Release();
-    void Destroy();
+    void Destroy(); //[-RENAME=destroyHandle]
     boolean IsValid();
-    static WGPUTexture Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1196,12 +1159,12 @@ interface WGPUShaderModule {
     void SetLabel([Const] DOMString label);
     void Release();
     boolean IsValid();
-    void SetCallback(WGPUCallbackMode callbackMode, WGPUCompilationInfoCallback callback);
-    static WGPUShaderModule Obtain();
+    void SetCallback(WGPUCallbackMode callbackMode, WGPUCompilationInfoCallbackRegistration callback);
 };
 
 [Prefix="JGPU::"]
 interface WGPURenderPipeline {
+    boolean takeFrom(WGPURenderPipeline source);
     void WGPURenderPipeline();
     void SetLabel([Const] DOMString label);
     void Release();
@@ -1226,17 +1189,15 @@ interface WGPURenderPassEncoder {
     void InsertDebugMarker([Const] DOMString value);
     void PopDebugGroup();
     void PushDebugGroup([Const] DOMString value);
-    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt dynamicOffsets);
+    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt? dynamicOffsets);
     void SetBlendConstant(WGPUColor color);
-    [BindTo="SetImmediates"] void SetImmediates__0(long offset, octet[] bytes, long dataSize); //[-SKIP]
-    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize);
+    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize); //[-BUFFER=bytes, -LENGTH=dataSize, -ACCESS=read]
     void SetIndexBuffer(WGPUBuffer buffer, WGPUIndexFormat format, long offset, long size);
     void SetScissorRect(long x, long y, long width, long height);
     void SetStencilReference(long reference);
     void SetVertexBuffer(long slot, WGPUBuffer buffer, long offset, long size);
     void SetViewport(float x, float y, float width, float height, float minDepth, float maxDepth);
     boolean IsValid();
-    static WGPURenderPassEncoder Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1245,7 +1206,7 @@ interface WGPUQuerySet {
     void SetLabel([Const] DOMString value);
     void AddRef();
     void Release();
-    void Destroy();
+    void Destroy(); //[-RENAME=destroyHandle]
     long GetCount();
     WGPUQueryType GetType();
     boolean IsValid();
@@ -1270,12 +1231,10 @@ interface WGPUComputePassEncoder {
     void InsertDebugMarker([Const] DOMString value);
     void PopDebugGroup();
     void PushDebugGroup([Const] DOMString groupLabel);
-    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt offsets);
-    [BindTo="SetImmediates"] void SetImmediates__0(long offset, octet[] bytes, long dataSize); //[-SKIP]
-    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize);
+    void SetBindGroup(long groupIndex, WGPUBindGroup group, optional WGPUVectorInt? offsets);
+    [BindTo="SetImmediates"] void SetImmediates__1(long offset, any bytes, long dataSize); //[-BUFFER=bytes, -LENGTH=dataSize, -ACCESS=read]
     void SetPipeline(WGPUComputePipeline pipeline);
     boolean IsValid();
-    static WGPUComputePassEncoder Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1284,7 +1243,6 @@ interface WGPUCommandBuffer {
     void SetLabel([Const] DOMString label);
     void Release();
     boolean IsValid();
-    static WGPUCommandBuffer Obtain();
 };
 
 [Prefix="JGPU::"]
@@ -1299,25 +1257,23 @@ interface WGPUCommandEncoder {
     void CopyBufferToTexture(WGPUTexelCopyBufferInfo source, WGPUTexelCopyTextureInfo destination, WGPUExtent3D copySize);
     void CopyTextureToBuffer(WGPUTexelCopyTextureInfo source, WGPUTexelCopyBufferInfo destination, WGPUExtent3D copySize);
     void CopyTextureToTexture(WGPUTexelCopyTextureInfo source, WGPUTexelCopyTextureInfo destination, WGPUExtent3D copySize);
-    void Finish(WGPUCommandBufferDescriptor descriptor, WGPUCommandBuffer commandBuffer);
+    void Finish(WGPUCommandBufferDescriptor? descriptor, WGPUCommandBuffer commandBuffer);
     void InsertDebugMarker([Const] DOMString value);
     void PopDebugGroup();
     void PushDebugGroup([Const] DOMString value);
     void ResolveQuerySet(WGPUQuerySet querySet, long firstQuery, long queryCount, WGPUBuffer destination, long destinationOffset);
     void WriteTimestamp(WGPUQuerySet querySet, long queryIndex);
     boolean IsValid();
-    static WGPUCommandEncoder Obtain();
 };
 
 [Prefix="JGPU::"]
 interface WGPUBuffer {
     void WGPUBuffer();
     void SetLabel([Const] DOMString value);
-    any Get(); //[-SKIP]
     void Release();
-    void Destroy();
-    [Value] WGPUFuture MapAsync(WGPUMapMode mode, long offset, long size, WGPUCallbackMode callbackMode, WGPUBufferMapCallback callback);
-    void GetConstMappedRange(long offset, long size, octet[] bytes); //[-SKIP]
+    void Destroy(); //[-RENAME=destroyHandle]
+    [Value] WGPUFuture MapAsync(WGPUMapMode mode, long offset, long size, WGPUCallbackMode callbackMode, WGPUBufferMapCallbackRegistration callback);
+    void GetConstMappedRange(long offset, long size, any outBytes); //[-BUFFER=outBytes, -LENGTH=size, -ACCESS=write]
     [Ref] WGPUByteBuffer GetMappedRange(long offset, long size);
     void Unmap();
     long GetSize();
@@ -1343,6 +1299,7 @@ interface WGPUBindGroupLayout {
 
 [Prefix="JGPU::"]
 interface WGPUComputePipeline {
+    boolean takeFrom(WGPUComputePipeline source);
     void WGPUComputePipeline();
     void SetLabel([Const] DOMString value);
     void Release();
@@ -1360,6 +1317,7 @@ interface WGPURenderBundle {
 
 [Prefix="JGPU::"]
 interface WGPUSurface {
+    void WGPUSurface();
     void SetLabel([Const] DOMString value);
     void Unconfigure();
     void Release();
@@ -1371,37 +1329,38 @@ interface WGPUSurface {
 
 [Prefix="JGPU::"]
 interface WGPUQueue {
-    any Get(); //[-SKIP]
     void SetLabel([Const] DOMString value);
-    [BindTo="Submit"] void Submit__0(WGPUVectorCommandBuffer commandVector);
+    [BindTo="Submit"] void Submit__0(WGPUVectorCommandBuffer? commandVector);
     [BindTo="Submit"] void Submit__1(WGPUCommandBuffer commandBuffer);
     [BindTo="Submit"] void Submit__2(WGPUCommandBuffer commandBuffer01, WGPUCommandBuffer commandBuffer02);
     [BindTo="Submit"] void Submit__3(WGPUCommandBuffer commandBuffer01, WGPUCommandBuffer commandBuffer02, WGPUCommandBuffer commandBuffer03);
     [BindTo="Submit"] void Submit__4(WGPUCommandBuffer commandBuffer01, WGPUCommandBuffer commandBuffer02, WGPUCommandBuffer commandBuffer03, WGPUCommandBuffer commandBuffer04);
     void Release();
-    [BindTo="WriteBuffer"] void WriteBuffer__0(WGPUBuffer buffer, long bufferOffset, octet[] bytes, long dataSize);     //[-SKIP]
-    [BindTo="WriteBuffer"] void WriteBuffer__1(WGPUBuffer buffer, long bufferOffset, any bytes, long dataSize);
-    [BindTo="WriteTexture"] void WriteTexture__1(WGPUTexelCopyTextureInfo destination, octet[] bytes, long dataSize, WGPUTexelCopyBufferLayout dataLayout, WGPUExtent3D writeSize);  //[-SKIP]
+    [BindTo="WriteBuffer"] void WriteBuffer__1(WGPUBuffer buffer, long bufferOffset, any bytes, long dataSize); //[-BUFFER=bytes, -LENGTH=dataSize, -ACCESS=read]
+    [BindTo="WriteTexture"] void WriteTexture__1(WGPUTexelCopyTextureInfo destination, any bytes, long dataSize, WGPUTexelCopyBufferLayout dataLayout, WGPUExtent3D writeSize); //[-BUFFER=bytes, -LENGTH=dataSize, -ACCESS=read]
 };
 
 [Prefix="JGPU::"]
 interface WGPUInstance {
+    static WGPUInstance setupInstance(optional WGPUInstanceDescriptor? descriptor); //[-NEW_OBJECT]
     boolean IsValid();
     void Release();
-    void RequestAdapter(WGPURequestAdapterOptions options, WGPUCallbackMode mode, WGPURequestAdapterCallback callback);
-    WGPUSurface CreateWebSurface([Const] DOMString canvas);                               //[-NEW_OBJECT]
-    WGPUSurface CreateWindowsSurface(any hwnd);                                           //[-NEW_OBJECT]
-    WGPUSurface CreateLinuxSurface(boolean isWayland, any windowOrSurface, any display);  //[-NEW_OBJECT]
-    WGPUSurface CreateMacSurface(any metalLayer);                                         //[-NEW_OBJECT]
-    WGPUSurface CreateAndroidSurface(WGPUAndroidWindow surface);                          //[-NEW_OBJECT]
+    void RequestAdapter(WGPURequestAdapterOptions options, WGPUCallbackMode mode, WGPURequestAdapterCallbackRegistration callback);
+    boolean CreateWebSurface([Const] DOMString canvas, WGPUSurface result);
+    boolean CreateWindowsSurface(any hwnd, WGPUSurface result);
+    boolean CreateLinuxSurface(boolean isWayland, any windowOrSurface, any display, WGPUSurface result);
+    boolean CreateMacSurface(any metalLayer, WGPUSurface result);
+    boolean CreateAndroidSurface(WGPUAndroidWindow surface, WGPUSurface result);
     void ProcessEvents();
     WGPUWaitStatus WaitAny(WGPUVectorFutureWaitInfo futureVector, long timeoutNS);
 };
 
 [Prefix="JGPU::"]
 interface WGPUAdapter {
+    boolean takeFrom(WGPUAdapter source);
+    void WGPUAdapter();
     void Release();
-    void RequestDevice(WGPUDeviceDescriptor options, WGPUCallbackMode mode, WGPURequestDeviceCallback callback, WGPUUncapturedErrorCallback errorCallback);
+    void RequestDevice(WGPUDeviceDescriptor options, WGPUCallbackMode mode, WGPURequestDeviceCallbackRegistration callback, WGPUUncapturedErrorCallbackRegistration errorCallback);
     boolean GetInfo(WGPUAdapterInfo adapterInfo);
     boolean HasFeature(WGPUFeatureName featureName);
     WGPUStatus GetLimits(WGPULimits limits);
@@ -1409,27 +1368,28 @@ interface WGPUAdapter {
 
 [Prefix="JGPU::"]
 interface WGPUDevice {
+    boolean takeFrom(WGPUDevice source);
+    void WGPUDevice();
     void Release();
     void CreateBindGroup(WGPUBindGroupDescriptor descriptor, WGPUBindGroup valueOut);
     void CreateBindGroupLayout(WGPUBindGroupLayoutDescriptor descriptor, WGPUBindGroupLayout valueOut);
-    [BindTo="CreateBuffer"] WGPUBuffer CreateBuffer__0(WGPUBufferDescriptor descriptor);     //[-NEW_OBJECT]
     [BindTo="CreateBuffer"] void CreateBuffer__1(WGPUBufferDescriptor descriptor, WGPUBuffer valueOut);
-    void CreateCommandEncoder(WGPUCommandEncoderDescriptor descriptor, WGPUCommandEncoder valueOut);
+    void CreateCommandEncoder(WGPUCommandEncoderDescriptor? descriptor, WGPUCommandEncoder valueOut);
     void CreateComputePipeline(WGPUComputePipelineDescriptor descriptor, WGPUComputePipeline valueOut);
     // Native async pipeline creation is Dawn-only; browser WebGPU is supported through Emscripten.
     // wgpu-native has not implemented this API; the wrapper invokes the callback with InternalError.
-    void CreateComputePipelineAsync(WGPUComputePipelineDescriptor descriptor, WGPUCallbackMode mode, WGPUCreateComputePipelineAsyncCallback callback);
+    void CreateComputePipelineAsync(WGPUComputePipelineDescriptor descriptor, WGPUCallbackMode mode, WGPUCreateComputePipelineAsyncCallbackRegistration callback);
     void CreatePipelineLayout(WGPUPipelineLayoutDescriptor descriptor, WGPUPipelineLayout valueOut);
     void CreateQuerySet(WGPUQuerySetDescriptor descriptor, WGPUQuerySet valueOut);
     void CreateRenderBundleEncoder(WGPURenderBundleEncoderDescriptor descriptor, WGPURenderBundleEncoder valueOut);
     void CreateRenderPipeline(WGPURenderPipelineDescriptor descriptor, WGPURenderPipeline valueOut);
     // Native async pipeline creation is Dawn-only; browser WebGPU is supported through Emscripten.
     // wgpu-native has not implemented this API; the wrapper invokes the callback with InternalError.
-    void CreateRenderPipelineAsync(WGPURenderPipelineDescriptor descriptor, WGPUCallbackMode mode, WGPUCreateRenderPipelineAsyncCallback callback);
+    void CreateRenderPipelineAsync(WGPURenderPipelineDescriptor descriptor, WGPUCallbackMode mode, WGPUCreateRenderPipelineAsyncCallbackRegistration callback);
     void CreateSampler(WGPUSamplerDescriptor descriptor, WGPUSampler valueOut);
     void CreateShaderModule(WGPUShaderModuleDescriptor descriptor, WGPUShaderModule shaderModule);
     void CreateTexture(WGPUTextureDescriptor descriptor, WGPUTexture valueOut);
-    void Destroy();
+    void Destroy(); //[-RENAME=destroyHandle]
     void GetFeatures(WGPUSupportedFeatures features);
     boolean HasFeature(WGPUFeatureName feature);
     void GetLimits(WGPULimits limits);
@@ -1439,56 +1399,56 @@ interface WGPUDevice {
 // ################################### ENUMS ###################################
 
 enum WGPUBufferUsage {
-    "WGPUBufferUsage_None",            //[-RENAME=None]
-    "WGPUBufferUsage_MapRead",         //[-RENAME=MapRead]
-    "WGPUBufferUsage_MapWrite",        //[-RENAME=MapWrite]
-    "WGPUBufferUsage_CopySrc",         //[-RENAME=CopySrc]
-    "WGPUBufferUsage_CopyDst",         //[-RENAME=CopyDst]
-    "WGPUBufferUsage_Index",           //[-RENAME=Index]
-    "WGPUBufferUsage_Vertex",          //[-RENAME=Vertex]
-    "WGPUBufferUsage_Uniform",         //[-RENAME=Uniform]
-    "WGPUBufferUsage_Storage",         //[-RENAME=Storage]
-    "WGPUBufferUsage_Indirect",        //[-RENAME=Indirect]
-    "WGPUBufferUsage_QueryResolve"     //[-RENAME=QueryResolve]
+    "WGPUBufferUsage_None",           //[-RENAME=None]
+    "WGPUBufferUsage_MapRead",        //[-RENAME=MapRead]
+    "WGPUBufferUsage_MapWrite",       //[-RENAME=MapWrite]
+    "WGPUBufferUsage_CopySrc",        //[-RENAME=CopySrc]
+    "WGPUBufferUsage_CopyDst",        //[-RENAME=CopyDst]
+    "WGPUBufferUsage_Index",          //[-RENAME=Index]
+    "WGPUBufferUsage_Vertex",         //[-RENAME=Vertex]
+    "WGPUBufferUsage_Uniform",        //[-RENAME=Uniform]
+    "WGPUBufferUsage_Storage",        //[-RENAME=Storage]
+    "WGPUBufferUsage_Indirect",       //[-RENAME=Indirect]
+    "WGPUBufferUsage_QueryResolve"    //[-RENAME=QueryResolve]
 };
 
 enum WGPUColorWriteMask {
-    "WGPUColorWriteMask_None",         //[-RENAME=None]
-    "WGPUColorWriteMask_Red",          //[-RENAME=Red]
-    "WGPUColorWriteMask_Green",        //[-RENAME=Green]
-    "WGPUColorWriteMask_Blue",         //[-RENAME=Blue]
-    "WGPUColorWriteMask_Alpha",        //[-RENAME=Alpha]
-    "WGPUColorWriteMask_All"           //[-RENAME=All]
+    "WGPUColorWriteMask_None",     //[-RENAME=None]
+    "WGPUColorWriteMask_Red",      //[-RENAME=Red]
+    "WGPUColorWriteMask_Green",    //[-RENAME=Green]
+    "WGPUColorWriteMask_Blue",     //[-RENAME=Blue]
+    "WGPUColorWriteMask_Alpha",    //[-RENAME=Alpha]
+    "WGPUColorWriteMask_All"       //[-RENAME=All]
 };
 
 enum WGPUMapMode {
-    "WGPUMapMode_None",                //[-RENAME=None]
-    "WGPUMapMode_Read",                //[-RENAME=Read]
-    "WGPUMapMode_Write"                //[-RENAME=Write]
+    "WGPUMapMode_None",    //[-RENAME=None]
+    "WGPUMapMode_Read",    //[-RENAME=Read]
+    "WGPUMapMode_Write"    //[-RENAME=Write]
 };
 
 enum WGPUShaderStage {
-    "WGPUShaderStage_None",            //[-RENAME=None]
-    "WGPUShaderStage_Vertex",          //[-RENAME=Vertex]
-    "WGPUShaderStage_Fragment",        //[-RENAME=Fragment]
-    "WGPUShaderStage_Compute"          //[-RENAME=Compute]
+    "WGPUShaderStage_None",        //[-RENAME=None]
+    "WGPUShaderStage_Vertex",      //[-RENAME=Vertex]
+    "WGPUShaderStage_Fragment",    //[-RENAME=Fragment]
+    "WGPUShaderStage_Compute"      //[-RENAME=Compute]
 };
 
 enum WGPUTextureUsage {
-    "WGPUTextureUsage_None",            //[-RENAME=None]
-    "WGPUTextureUsage_CopySrc",         //[-RENAME=CopySrc]
-    "WGPUTextureUsage_CopyDst",         //[-RENAME=CopyDst]
-    "WGPUTextureUsage_TextureBinding",  //[-RENAME=TextureBinding]
-    "WGPUTextureUsage_StorageBinding",  //[-RENAME=StorageBinding]
-    "WGPUTextureUsage_RenderAttachment" //[-RENAME=RenderAttachment]
+    "WGPUTextureUsage_None",               //[-RENAME=None]
+    "WGPUTextureUsage_CopySrc",            //[-RENAME=CopySrc]
+    "WGPUTextureUsage_CopyDst",            //[-RENAME=CopyDst]
+    "WGPUTextureUsage_TextureBinding",     //[-RENAME=TextureBinding]
+    "WGPUTextureUsage_StorageBinding",     //[-RENAME=StorageBinding]
+    "WGPUTextureUsage_RenderAttachment"    //[-RENAME=RenderAttachment]
 };
 
 enum WGPUAdapterType {
-    "WGPUAdapterType_DiscreteGPU",     //[-RENAME=DiscreteGPU]
-    "WGPUAdapterType_IntegratedGPU",   //[-RENAME=IntegratedGPU]
-    "WGPUAdapterType_CPU",             //[-RENAME=CPU]
-    "WGPUAdapterType_Unknown",         //[-RENAME=Unknown]
-    "WGPUAdapterType_Force32"          //[-RENAME=Force32]
+    "WGPUAdapterType_DiscreteGPU",      //[-RENAME=DiscreteGPU]
+    "WGPUAdapterType_IntegratedGPU",    //[-RENAME=IntegratedGPU]
+    "WGPUAdapterType_CPU",              //[-RENAME=CPU]
+    "WGPUAdapterType_Unknown",          //[-RENAME=Unknown]
+    "WGPUAdapterType_Force32"           //[-RENAME=Force32]
 };
 
 enum WGPUAddressMode {
@@ -1500,292 +1460,289 @@ enum WGPUAddressMode {
 };
 
 enum WGPUBackendType {
-    "WGPUBackendType_Undefined",       //[-RENAME=Undefined]
-    "WGPUBackendType_Null",            //[-RENAME=Null]
-    "WGPUBackendType_WebGPU",          //[-RENAME=WebGPU]
-    "WGPUBackendType_D3D11",           //[-RENAME=D3D11]
-    "WGPUBackendType_D3D12",           //[-RENAME=D3D12]
-    "WGPUBackendType_Metal",           //[-RENAME=Metal]
-    "WGPUBackendType_Vulkan",          //[-RENAME=Vulkan]
-    "WGPUBackendType_OpenGL",          //[-RENAME=OpenGL]
-    "WGPUBackendType_OpenGLES",        //[-RENAME=OpenGLES]
-    "WGPUBackendType_Force32"          //[-RENAME=Force32]
+    "WGPUBackendType_Undefined",    //[-RENAME=Undefined]
+    "WGPUBackendType_Null",         //[-RENAME=Null]
+    "WGPUBackendType_WebGPU",       //[-RENAME=WebGPU]
+    "WGPUBackendType_D3D11",        //[-RENAME=D3D11]
+    "WGPUBackendType_D3D12",        //[-RENAME=D3D12]
+    "WGPUBackendType_Metal",        //[-RENAME=Metal]
+    "WGPUBackendType_Vulkan",       //[-RENAME=Vulkan]
+    "WGPUBackendType_OpenGL",       //[-RENAME=OpenGL]
+    "WGPUBackendType_OpenGLES",     //[-RENAME=OpenGLES]
+    "WGPUBackendType_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUBlendFactor {
-    "WGPUBlendFactor_Undefined",         //[-RENAME=Undefined]
-    "WGPUBlendFactor_Zero",              //[-RENAME=Zero]
-    "WGPUBlendFactor_One",               //[-RENAME=One]
-    "WGPUBlendFactor_Src",               //[-RENAME=Src]
-    "WGPUBlendFactor_OneMinusSrc",       //[-RENAME=OneMinusSrc]
-    "WGPUBlendFactor_SrcAlpha",          //[-RENAME=SrcAlpha]
-    "WGPUBlendFactor_OneMinusSrcAlpha",  //[-RENAME=OneMinusSrcAlpha]
-    "WGPUBlendFactor_Dst",               //[-RENAME=Dst]
-    "WGPUBlendFactor_OneMinusDst",       //[-RENAME=OneMinusDst]
-    "WGPUBlendFactor_DstAlpha",          //[-RENAME=DstAlpha]
-    "WGPUBlendFactor_OneMinusDstAlpha",  //[-RENAME=OneMinusDstAlpha]
-    "WGPUBlendFactor_SrcAlphaSaturated", //[-RENAME=SrcAlphaSaturated]
-    "WGPUBlendFactor_Constant",          //[-RENAME=Constant]
-    "WGPUBlendFactor_OneMinusConstant",  //[-RENAME=OneMinusConstant]
-    "WGPUBlendFactor_Src1",              //[-RENAME=Src1]
-    "WGPUBlendFactor_OneMinusSrc1",      //[-RENAME=OneMinusSrc1]
-    "WGPUBlendFactor_Src1Alpha",         //[-RENAME=Src1Alpha]
-    "WGPUBlendFactor_OneMinusSrc1Alpha", //[-RENAME=OneMinusSrc1Alpha]
-    "WGPUBlendFactor_Force32"            //[-RENAME=Force32]
+    "WGPUBlendFactor_Undefined",            //[-RENAME=Undefined]
+    "WGPUBlendFactor_Zero",                 //[-RENAME=Zero]
+    "WGPUBlendFactor_One",                  //[-RENAME=One]
+    "WGPUBlendFactor_Src",                  //[-RENAME=Src]
+    "WGPUBlendFactor_OneMinusSrc",          //[-RENAME=OneMinusSrc]
+    "WGPUBlendFactor_SrcAlpha",             //[-RENAME=SrcAlpha]
+    "WGPUBlendFactor_OneMinusSrcAlpha",     //[-RENAME=OneMinusSrcAlpha]
+    "WGPUBlendFactor_Dst",                  //[-RENAME=Dst]
+    "WGPUBlendFactor_OneMinusDst",          //[-RENAME=OneMinusDst]
+    "WGPUBlendFactor_DstAlpha",             //[-RENAME=DstAlpha]
+    "WGPUBlendFactor_OneMinusDstAlpha",     //[-RENAME=OneMinusDstAlpha]
+    "WGPUBlendFactor_SrcAlphaSaturated",    //[-RENAME=SrcAlphaSaturated]
+    "WGPUBlendFactor_Constant",             //[-RENAME=Constant]
+    "WGPUBlendFactor_OneMinusConstant",     //[-RENAME=OneMinusConstant]
+    "WGPUBlendFactor_Src1",                 //[-RENAME=Src1]
+    "WGPUBlendFactor_OneMinusSrc1",         //[-RENAME=OneMinusSrc1]
+    "WGPUBlendFactor_Src1Alpha",            //[-RENAME=Src1Alpha]
+    "WGPUBlendFactor_OneMinusSrc1Alpha",    //[-RENAME=OneMinusSrc1Alpha]
+    "WGPUBlendFactor_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUBlendOperation {
-    "WGPUBlendOperation_Undefined",         //[-RENAME=Undefined]
-    "WGPUBlendOperation_Add",               //[-RENAME=Add]
-    "WGPUBlendOperation_Subtract",          //[-RENAME=Subtract]
-    "WGPUBlendOperation_ReverseSubtract",   //[-RENAME=ReverseSubtract]
-    "WGPUBlendOperation_Min",               //[-RENAME=Min]
-    "WGPUBlendOperation_Max",               //[-RENAME=Max]
-    "WGPUBlendOperation_Force32"            //[-RENAME=Force32]
+    "WGPUBlendOperation_Undefined",          //[-RENAME=Undefined]
+    "WGPUBlendOperation_Add",                //[-RENAME=Add]
+    "WGPUBlendOperation_Subtract",           //[-RENAME=Subtract]
+    "WGPUBlendOperation_ReverseSubtract",    //[-RENAME=ReverseSubtract]
+    "WGPUBlendOperation_Min",                //[-RENAME=Min]
+    "WGPUBlendOperation_Max",                //[-RENAME=Max]
+    "WGPUBlendOperation_Force32"             //[-RENAME=Force32]
 };
 
 enum WGPUBufferBindingType {
-    "WGPUBufferBindingType_BindingNotUsed",  //[-RENAME=BindingNotUsed]
-    "WGPUBufferBindingType_Undefined",       //[-RENAME=Undefined]
-    "WGPUBufferBindingType_Uniform",         //[-RENAME=Uniform]
-    "WGPUBufferBindingType_Storage",         //[-RENAME=Storage]
-    "WGPUBufferBindingType_ReadOnlyStorage", //[-RENAME=ReadOnlyStorage]
-    "WGPUBufferBindingType_Force32"          //[-RENAME=Force32]
+    "WGPUBufferBindingType_BindingNotUsed",     //[-RENAME=BindingNotUsed]
+    "WGPUBufferBindingType_Undefined",          //[-RENAME=Undefined]
+    "WGPUBufferBindingType_Uniform",            //[-RENAME=Uniform]
+    "WGPUBufferBindingType_Storage",            //[-RENAME=Storage]
+    "WGPUBufferBindingType_ReadOnlyStorage",    //[-RENAME=ReadOnlyStorage]
+    "WGPUBufferBindingType_Force32"             //[-RENAME=Force32]
 };
 
 enum WGPUBufferMapState {
-    "WGPUBufferMapState_Unmapped",     //[-RENAME=Unmapped]
-    "WGPUBufferMapState_Pending",      //[-RENAME=Pending]
-    "WGPUBufferMapState_Mapped",       //[-RENAME=Mapped]
-    "WGPUBufferMapState_Force32"       //[-RENAME=Force32]
+    "WGPUBufferMapState_Unmapped",    //[-RENAME=Unmapped]
+    "WGPUBufferMapState_Pending",     //[-RENAME=Pending]
+    "WGPUBufferMapState_Mapped",      //[-RENAME=Mapped]
+    "WGPUBufferMapState_Force32"      //[-RENAME=Force32]
 };
 
 enum WGPUCallbackMode {
-    "WGPUCallbackMode_WaitAnyOnly",         //[-RENAME=WaitAnyOnly]
-    "WGPUCallbackMode_AllowProcessEvents",  //[-RENAME=AllowProcessEvents]
-    "WGPUCallbackMode_AllowSpontaneous",    //[-RENAME=AllowSpontaneous]
-    "WGPUCallbackMode_Force32"              //[-RENAME=Force32]
+    "WGPUCallbackMode_WaitAnyOnly",           //[-RENAME=WaitAnyOnly]
+    "WGPUCallbackMode_AllowProcessEvents",    //[-RENAME=AllowProcessEvents]
+    "WGPUCallbackMode_AllowSpontaneous",      //[-RENAME=AllowSpontaneous]
+    "WGPUCallbackMode_Force32"                //[-RENAME=Force32]
 };
 
 enum WGPUCompareFunction {
-    "WGPUCompareFunction_Undefined",    //[-RENAME=Undefined]
-    "WGPUCompareFunction_Never",        //[-RENAME=Never]
-    "WGPUCompareFunction_Less",         //[-RENAME=Less]
-    "WGPUCompareFunction_Equal",        //[-RENAME=Equal]
-    "WGPUCompareFunction_LessEqual",    //[-RENAME=LessEqual]
-    "WGPUCompareFunction_Greater",      //[-RENAME=Greater]
-    "WGPUCompareFunction_NotEqual",     //[-RENAME=NotEqual]
-    "WGPUCompareFunction_GreaterEqual", //[-RENAME=GreaterEqual]
-    "WGPUCompareFunction_Always",       //[-RENAME=Always]
-    "WGPUCompareFunction_Force32"       //[-RENAME=Force32]
+    "WGPUCompareFunction_Undefined",       //[-RENAME=Undefined]
+    "WGPUCompareFunction_Never",           //[-RENAME=Never]
+    "WGPUCompareFunction_Less",            //[-RENAME=Less]
+    "WGPUCompareFunction_Equal",           //[-RENAME=Equal]
+    "WGPUCompareFunction_LessEqual",       //[-RENAME=LessEqual]
+    "WGPUCompareFunction_Greater",         //[-RENAME=Greater]
+    "WGPUCompareFunction_NotEqual",        //[-RENAME=NotEqual]
+    "WGPUCompareFunction_GreaterEqual",    //[-RENAME=GreaterEqual]
+    "WGPUCompareFunction_Always",          //[-RENAME=Always]
+    "WGPUCompareFunction_Force32"          //[-RENAME=Force32]
 };
 
 enum WGPUCompilationInfoRequestStatus {
     "WGPUCompilationInfoRequestStatus_Success",              //[-RENAME=Success]
-//    "WGPUCompilationInfoRequestStatus_InstanceDropped",      //[-RENAME=InstanceDropped] // TODO dawn is CallbackCancelled
-//    "WGPUCompilationInfoRequestStatus_Error",                //[-RENAME=Error]    // TODO missing in dawn
-//    "WGPUCompilationInfoRequestStatus_Unknown",              //[-RENAME=Unknown]  // TODO missing in dawn
-    // "WGPUCompilationInfoRequestStatus_CallbackCancelled", // TODO missing in wgpu-native header
+    "WGPUCompilationInfoRequestStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
     "WGPUCompilationInfoRequestStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUCompilationMessageType {
-    "WGPUCompilationMessageType_Error",     //[-RENAME=Error]
-    "WGPUCompilationMessageType_Warning",   //[-RENAME=Warning]
-    "WGPUCompilationMessageType_Info",      //[-RENAME=Info]
-    "WGPUCompilationMessageType_Force32"    //[-RENAME=Force32]
+    "WGPUCompilationMessageType_Error",      //[-RENAME=Error]
+    "WGPUCompilationMessageType_Warning",    //[-RENAME=Warning]
+    "WGPUCompilationMessageType_Info",       //[-RENAME=Info]
+    "WGPUCompilationMessageType_Force32"     //[-RENAME=Force32]
 };
 
 enum WGPUCompositeAlphaMode {
-    "WGPUCompositeAlphaMode_Auto",              //[-RENAME=Auto]
-    "WGPUCompositeAlphaMode_Opaque",            //[-RENAME=Opaque]
-    "WGPUCompositeAlphaMode_Premultiplied",     //[-RENAME=Premultiplied]
-    "WGPUCompositeAlphaMode_Unpremultiplied",   //[-RENAME=Unpremultiplied]
-    "WGPUCompositeAlphaMode_Inherit",           //[-RENAME=Inherit]
-    "WGPUCompositeAlphaMode_Force32"            //[-RENAME=Force32]
+    "WGPUCompositeAlphaMode_Auto",               //[-RENAME=Auto]
+    "WGPUCompositeAlphaMode_Opaque",             //[-RENAME=Opaque]
+    "WGPUCompositeAlphaMode_Premultiplied",      //[-RENAME=Premultiplied]
+    "WGPUCompositeAlphaMode_Unpremultiplied",    //[-RENAME=Unpremultiplied]
+    "WGPUCompositeAlphaMode_Inherit",            //[-RENAME=Inherit]
+    "WGPUCompositeAlphaMode_Force32"             //[-RENAME=Force32]
 };
 
 enum WGPUCreatePipelineAsyncStatus {
-    "WGPUCreatePipelineAsyncStatus_Success",            //[-RENAME=Success]
-    "WGPUCreatePipelineAsyncStatus_CallbackCancelled", //[-RENAME=CallbackCancelled]
-    "WGPUCreatePipelineAsyncStatus_ValidationError",    //[-RENAME=ValidationError]
-    "WGPUCreatePipelineAsyncStatus_InternalError",      //[-RENAME=InternalError]
-    "WGPUCreatePipelineAsyncStatus_Force32"             //[-RENAME=Force32]
+    "WGPUCreatePipelineAsyncStatus_Success",              //[-RENAME=Success]
+    "WGPUCreatePipelineAsyncStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPUCreatePipelineAsyncStatus_ValidationError",      //[-RENAME=ValidationError]
+    "WGPUCreatePipelineAsyncStatus_InternalError",        //[-RENAME=InternalError]
+    "WGPUCreatePipelineAsyncStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUCullMode {
-    "WGPUCullMode_Undefined",          //[-RENAME=Undefined]
-    "WGPUCullMode_None",               //[-RENAME=None]
-    "WGPUCullMode_Front",              //[-RENAME=Front]
-    "WGPUCullMode_Back",               //[-RENAME=Back]
-    "WGPUCullMode_Force32"             //[-RENAME=Force32]
+    "WGPUCullMode_Undefined",    //[-RENAME=Undefined]
+    "WGPUCullMode_None",         //[-RENAME=None]
+    "WGPUCullMode_Front",        //[-RENAME=Front]
+    "WGPUCullMode_Back",         //[-RENAME=Back]
+    "WGPUCullMode_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUDeviceLostReason {
-    "WGPUDeviceLostReason_Unknown",             //[-RENAME=Unknown]
-    "WGPUDeviceLostReason_Destroyed",           //[-RENAME=Destroyed]
-    "WGPUDeviceLostReason_CallbackCancelled",   //[-RENAME=CallbackCancelled]
-    "WGPUDeviceLostReason_FailedCreation",      //[-RENAME=FailedCreation]
-    "WGPUDeviceLostReason_Force32"              //[-RENAME=Force32]
+    "WGPUDeviceLostReason_Unknown",              //[-RENAME=Unknown]
+    "WGPUDeviceLostReason_Destroyed",            //[-RENAME=Destroyed]
+    "WGPUDeviceLostReason_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPUDeviceLostReason_FailedCreation",       //[-RENAME=FailedCreation]
+    "WGPUDeviceLostReason_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUErrorFilter {
-    "WGPUErrorFilter_Validation",      //[-RENAME=Validation]
-    "WGPUErrorFilter_OutOfMemory",     //[-RENAME=OutOfMemory]
-    "WGPUErrorFilter_Internal",        //[-RENAME=Internal]
-    "WGPUErrorFilter_Force32"          //[-RENAME=Force32]
+    "WGPUErrorFilter_Validation",     //[-RENAME=Validation]
+    "WGPUErrorFilter_OutOfMemory",    //[-RENAME=OutOfMemory]
+    "WGPUErrorFilter_Internal",       //[-RENAME=Internal]
+    "WGPUErrorFilter_Force32"         //[-RENAME=Force32]
 };
 
 enum WGPUErrorType {
-    "WGPUErrorType_NoError",           //[-RENAME=NoError]
-    "WGPUErrorType_Validation",        //[-RENAME=Validation]
-    "WGPUErrorType_OutOfMemory",       //[-RENAME=OutOfMemory]
-    "WGPUErrorType_Internal",          //[-RENAME=Internal]
-    "WGPUErrorType_Unknown",           //[-RENAME=Unknown]
-    "WGPUErrorType_Force32"            //[-RENAME=Force32]
+    "WGPUErrorType_NoError",        //[-RENAME=NoError]
+    "WGPUErrorType_Validation",     //[-RENAME=Validation]
+    "WGPUErrorType_OutOfMemory",    //[-RENAME=OutOfMemory]
+    "WGPUErrorType_Internal",       //[-RENAME=Internal]
+    "WGPUErrorType_Unknown",        //[-RENAME=Unknown]
+    "WGPUErrorType_Force32"         //[-RENAME=Force32]
 };
 
 enum WGPUFeatureLevel {
     // "WGPUFeatureLevel_Undefined", // TODO missing in wgpu-native header
-    "WGPUFeatureLevel_Compatibility",  //[-RENAME=Compatibility]
-    "WGPUFeatureLevel_Core",           //[-RENAME=Core]
-    "WGPUFeatureLevel_Force32"         //[-RENAME=Force32]
+    "WGPUFeatureLevel_Compatibility",    //[-RENAME=Compatibility]
+    "WGPUFeatureLevel_Core",             //[-RENAME=Core]
+    "WGPUFeatureLevel_Force32"           //[-RENAME=Force32]
 };
 
 enum WGPUFeatureName {
-    "WGPUFeatureName_DepthClipControl",                 //[-RENAME=DepthClipControl]
-    "WGPUFeatureName_Depth32FloatStencil8",             //[-RENAME=Depth32FloatStencil8]
-    "WGPUFeatureName_TimestampQuery",                   //[-RENAME=TimestampQuery]
-    "WGPUFeatureName_TextureCompressionBC",             //[-RENAME=TextureCompressionBC]
-    "WGPUFeatureName_TextureCompressionBCSliced3D",     //[-RENAME=TextureCompressionBCSliced3D]
-    "WGPUFeatureName_TextureCompressionETC2",           //[-RENAME=TextureCompressionETC2]
-    "WGPUFeatureName_TextureCompressionASTC",           //[-RENAME=TextureCompressionASTC]
-    "WGPUFeatureName_TextureCompressionASTCSliced3D",   //[-RENAME=TextureCompressionASTCSliced3D]
-    "WGPUFeatureName_IndirectFirstInstance",            //[-RENAME=IndirectFirstInstance]
-    "WGPUFeatureName_ShaderF16",                        //[-RENAME=ShaderF16]
-    "WGPUFeatureName_RG11B10UfloatRenderable",          //[-RENAME=RG11B10UfloatRenderable]
-    "WGPUFeatureName_BGRA8UnormStorage",                //[-RENAME=BGRA8UnormStorage]
-    "WGPUFeatureName_Float32Filterable",                //[-RENAME=Float32Filterable]
-    "WGPUFeatureName_Float32Blendable",                 //[-RENAME=Float32Blendable]
-    "WGPUFeatureName_ClipDistances",                    //[-RENAME=ClipDistances]
-    "WGPUFeatureName_DualSourceBlending",               //[-RENAME=DualSourceBlending]
+    "WGPUFeatureName_DepthClipControl",                  //[-RENAME=DepthClipControl]
+    "WGPUFeatureName_Depth32FloatStencil8",              //[-RENAME=Depth32FloatStencil8]
+    "WGPUFeatureName_TimestampQuery",                    //[-RENAME=TimestampQuery]
+    "WGPUFeatureName_TextureCompressionBC",              //[-RENAME=TextureCompressionBC]
+    "WGPUFeatureName_TextureCompressionBCSliced3D",      //[-RENAME=TextureCompressionBCSliced3D]
+    "WGPUFeatureName_TextureCompressionETC2",            //[-RENAME=TextureCompressionETC2]
+    "WGPUFeatureName_TextureCompressionASTC",            //[-RENAME=TextureCompressionASTC]
+    "WGPUFeatureName_TextureCompressionASTCSliced3D",    //[-RENAME=TextureCompressionASTCSliced3D]
+    "WGPUFeatureName_IndirectFirstInstance",             //[-RENAME=IndirectFirstInstance]
+    "WGPUFeatureName_ShaderF16",                         //[-RENAME=ShaderF16]
+    "WGPUFeatureName_RG11B10UfloatRenderable",           //[-RENAME=RG11B10UfloatRenderable]
+    "WGPUFeatureName_BGRA8UnormStorage",                 //[-RENAME=BGRA8UnormStorage]
+    "WGPUFeatureName_Float32Filterable",                 //[-RENAME=Float32Filterable]
+    "WGPUFeatureName_Float32Blendable",                  //[-RENAME=Float32Blendable]
+    "WGPUFeatureName_ClipDistances",                     //[-RENAME=ClipDistances]
+    "WGPUFeatureName_DualSourceBlending",                //[-RENAME=DualSourceBlending]
     // "WGPUFeatureName_Subgroups",  // TODO missing in wgpu-native header
     // "WGPUFeatureName_CoreFeaturesAndLimits",  // TODO missing in wgpu-native header
     // "WGPUFeatureName_Unorm16TextureFormats",  // TODO missing in wgpu-native header
     // "WGPUFeatureName_Snorm16TextureFormats",  // TODO missing in wgpu-native header
     // "WGPUFeatureName_MultiDrawIndirect",      // TODO missing in wgpu-native header
-    "WGPUFeatureName_Force32"          //[-RENAME=Force32]
+    "WGPUFeatureName_Force32"                            //[-RENAME=Force32]
 };
 
 enum WGPUFilterMode {
-    "WGPUFilterMode_Undefined",        //[-RENAME=Undefined]
-    "WGPUFilterMode_Nearest",          //[-RENAME=Nearest]
-    "WGPUFilterMode_Linear",           //[-RENAME=Linear]
-    "WGPUFilterMode_Force32"           //[-RENAME=Force32]
+    "WGPUFilterMode_Undefined",    //[-RENAME=Undefined]
+    "WGPUFilterMode_Nearest",      //[-RENAME=Nearest]
+    "WGPUFilterMode_Linear",       //[-RENAME=Linear]
+    "WGPUFilterMode_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUFrontFace {
-    "WGPUFrontFace_Undefined",         //[-RENAME=Undefined]
-    "WGPUFrontFace_CCW",               //[-RENAME=CCW]
-    "WGPUFrontFace_CW",                //[-RENAME=CW]
-    "WGPUFrontFace_Force32"            //[-RENAME=Force32]
+    "WGPUFrontFace_Undefined",    //[-RENAME=Undefined]
+    "WGPUFrontFace_CCW",          //[-RENAME=CCW]
+    "WGPUFrontFace_CW",           //[-RENAME=CW]
+    "WGPUFrontFace_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUIndexFormat {
-    "WGPUIndexFormat_Undefined",       //[-RENAME=Undefined]
-    "WGPUIndexFormat_Uint16",          //[-RENAME=Uint16]
-    "WGPUIndexFormat_Uint32",          //[-RENAME=Uint32]
-    "WGPUIndexFormat_Force32"          //[-RENAME=Force32]
+    "WGPUIndexFormat_Undefined",    //[-RENAME=Undefined]
+    "WGPUIndexFormat_Uint16",       //[-RENAME=Uint16]
+    "WGPUIndexFormat_Uint32",       //[-RENAME=Uint32]
+    "WGPUIndexFormat_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPULoadOp {
-    "WGPULoadOp_Undefined",            //[-RENAME=Undefined]
-    "WGPULoadOp_Load",                 //[-RENAME=Load]
-    "WGPULoadOp_Clear",                //[-RENAME=Clear]
-    "WGPULoadOp_Force32"               //[-RENAME=Force32]
+    "WGPULoadOp_Undefined",    //[-RENAME=Undefined]
+    "WGPULoadOp_Load",         //[-RENAME=Load]
+    "WGPULoadOp_Clear",        //[-RENAME=Clear]
+    "WGPULoadOp_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUMapAsyncStatus {
-    "WGPUMapAsyncStatus_Success",      //[-RENAME=Success]
-    // "WGPUMapAsyncStatus_CallbackCancelled",   // TODO missing in wgpu-native header
-    "WGPUMapAsyncStatus_Error",        //[-RENAME=Error]
-    "WGPUMapAsyncStatus_Aborted",      //[-RENAME=Aborted]
-    "WGPUMapAsyncStatus_Force32"       //[-RENAME=Force32]
+    "WGPUMapAsyncStatus_Success",              //[-RENAME=Success]
+    "WGPUMapAsyncStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPUMapAsyncStatus_Error",                //[-RENAME=Error]
+    "WGPUMapAsyncStatus_Aborted",              //[-RENAME=Aborted]
+    "WGPUMapAsyncStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUMipmapFilterMode {
-    "WGPUMipmapFilterMode_Undefined",  //[-RENAME=Undefined]
-    "WGPUMipmapFilterMode_Nearest",    //[-RENAME=Nearest]
-    "WGPUMipmapFilterMode_Linear",     //[-RENAME=Linear]
-    "WGPUMipmapFilterMode_Force32"     //[-RENAME=Force32]
+    "WGPUMipmapFilterMode_Undefined",    //[-RENAME=Undefined]
+    "WGPUMipmapFilterMode_Nearest",      //[-RENAME=Nearest]
+    "WGPUMipmapFilterMode_Linear",       //[-RENAME=Linear]
+    "WGPUMipmapFilterMode_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUOptionalBool {
-    "WGPUOptionalBool_False",          //[-RENAME=False]
-    "WGPUOptionalBool_True",           //[-RENAME=True]
-    "WGPUOptionalBool_Undefined",      //[-RENAME=Undefined]
-    "WGPUOptionalBool_Force32"         //[-RENAME=Force32]
+    "WGPUOptionalBool_False",        //[-RENAME=False]
+    "WGPUOptionalBool_True",         //[-RENAME=True]
+    "WGPUOptionalBool_Undefined",    //[-RENAME=Undefined]
+    "WGPUOptionalBool_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUPopErrorScopeStatus {
-    "WGPUPopErrorScopeStatus_Success",      //[-RENAME=Success]
-    // "WGPUPopErrorScopeStatus_CallbackCancelled",   // TODO missing in wgpu-native header
+    "WGPUPopErrorScopeStatus_Success",              //[-RENAME=Success]
+    "WGPUPopErrorScopeStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
     // "WGPUPopErrorScopeStatus_Error",            // TODO missing in wgpu-native header
-    "WGPUPopErrorScopeStatus_Force32"       //[-RENAME=Force32]
+    "WGPUPopErrorScopeStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUPowerPreference {
-    "WGPUPowerPreference_Undefined",        //[-RENAME=Undefined]
-    "WGPUPowerPreference_LowPower",         //[-RENAME=LowPower]
-    "WGPUPowerPreference_HighPerformance",  //[-RENAME=HighPerformance]
-    "WGPUPowerPreference_Force32"           //[-RENAME=Force32]
+    "WGPUPowerPreference_Undefined",          //[-RENAME=Undefined]
+    "WGPUPowerPreference_LowPower",           //[-RENAME=LowPower]
+    "WGPUPowerPreference_HighPerformance",    //[-RENAME=HighPerformance]
+    "WGPUPowerPreference_Force32"             //[-RENAME=Force32]
 };
 
 enum WGPUPresentMode {
-    "WGPUPresentMode_Undefined",       //[-RENAME=Undefined]
-    "WGPUPresentMode_Fifo",            //[-RENAME=Fifo]
-    "WGPUPresentMode_FifoRelaxed",     //[-RENAME=FifoRelaxed]
-    "WGPUPresentMode_Immediate",       //[-RENAME=Immediate]
-    "WGPUPresentMode_Mailbox",         //[-RENAME=Mailbox]
-    "WGPUPresentMode_Force32"          //[-RENAME=Force32]
+    "WGPUPresentMode_Undefined",      //[-RENAME=Undefined]
+    "WGPUPresentMode_Fifo",           //[-RENAME=Fifo]
+    "WGPUPresentMode_FifoRelaxed",    //[-RENAME=FifoRelaxed]
+    "WGPUPresentMode_Immediate",      //[-RENAME=Immediate]
+    "WGPUPresentMode_Mailbox",        //[-RENAME=Mailbox]
+    "WGPUPresentMode_Force32"         //[-RENAME=Force32]
 };
 
 enum WGPUPrimitiveTopology {
-    "WGPUPrimitiveTopology_Undefined",      //[-RENAME=Undefined]
-    "WGPUPrimitiveTopology_PointList",      //[-RENAME=PointList]
-    "WGPUPrimitiveTopology_LineList",       //[-RENAME=LineList]
-    "WGPUPrimitiveTopology_LineStrip",      //[-RENAME=LineStrip]
-    "WGPUPrimitiveTopology_TriangleList",   //[-RENAME=TriangleList]
-    "WGPUPrimitiveTopology_TriangleStrip",  //[-RENAME=TriangleStrip]
-    "WGPUPrimitiveTopology_Force32"         //[-RENAME=Force32]
+    "WGPUPrimitiveTopology_Undefined",        //[-RENAME=Undefined]
+    "WGPUPrimitiveTopology_PointList",        //[-RENAME=PointList]
+    "WGPUPrimitiveTopology_LineList",         //[-RENAME=LineList]
+    "WGPUPrimitiveTopology_LineStrip",        //[-RENAME=LineStrip]
+    "WGPUPrimitiveTopology_TriangleList",     //[-RENAME=TriangleList]
+    "WGPUPrimitiveTopology_TriangleStrip",    //[-RENAME=TriangleStrip]
+    "WGPUPrimitiveTopology_Force32"           //[-RENAME=Force32]
 };
 
 enum WGPUQueryType {
-    "WGPUQueryType_Occlusion",         //[-RENAME=Occlusion]
-    "WGPUQueryType_Timestamp",         //[-RENAME=Timestamp]
-    "WGPUQueryType_Force32"            //[-RENAME=Force32]
+    "WGPUQueryType_Occlusion",    //[-RENAME=Occlusion]
+    "WGPUQueryType_Timestamp",    //[-RENAME=Timestamp]
+    "WGPUQueryType_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUQueueWorkDoneStatus {
-    "WGPUQueueWorkDoneStatus_Success", //[-RENAME=Success]
-    // "WGPUQueueWorkDoneStatus_CallbackCancelled",   // TODO missing in wgpu-native header
-    "WGPUQueueWorkDoneStatus_Error",   //[-RENAME=Error]
-    "WGPUQueueWorkDoneStatus_Force32"  //[-RENAME=Force32]
+    "WGPUQueueWorkDoneStatus_Success",              //[-RENAME=Success]
+    "WGPUQueueWorkDoneStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPUQueueWorkDoneStatus_Error",                //[-RENAME=Error]
+    "WGPUQueueWorkDoneStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPURequestAdapterStatus {
-    "WGPURequestAdapterStatus_Success",     //[-RENAME=Success]
-    // "WGPURequestAdapterStatus_CallbackCancelled",   // TODO missing in wgpu-native header
-    "WGPURequestAdapterStatus_Unavailable", //[-RENAME=Unavailable]
-    "WGPURequestAdapterStatus_Error",       //[-RENAME=Error]
-    "WGPURequestAdapterStatus_Force32"      //[-RENAME=Force32]
+    "WGPURequestAdapterStatus_Success",              //[-RENAME=Success]
+    "WGPURequestAdapterStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPURequestAdapterStatus_Unavailable",          //[-RENAME=Unavailable]
+    "WGPURequestAdapterStatus_Error",                //[-RENAME=Error]
+    "WGPURequestAdapterStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPURequestDeviceStatus {
-    "WGPURequestDeviceStatus_Success", //[-RENAME=Success]
-    // "WGPURequestDeviceStatus_CallbackCancelled",   // TODO missing in wgpu-native header
-    "WGPURequestDeviceStatus_Error",   //[-RENAME=Error]
-    "WGPURequestDeviceStatus_Force32"  //[-RENAME=Force32]
+    "WGPURequestDeviceStatus_Success",              //[-RENAME=Success]
+    "WGPURequestDeviceStatus_CallbackCancelled",    //[-RENAME=CallbackCancelled]
+    "WGPURequestDeviceStatus_Error",                //[-RENAME=Error]
+    "WGPURequestDeviceStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUSamplerBindingType {
@@ -1798,291 +1755,286 @@ enum WGPUSamplerBindingType {
 };
 
 enum WGPUStatus {
-    "WGPUStatus_Success",              //[-RENAME=Success]
-    "WGPUStatus_Error",                //[-RENAME=Error]
-    "WGPUStatus_Force32"               //[-RENAME=Force32]
+    "WGPUStatus_Success",    //[-RENAME=Success]
+    "WGPUStatus_Error",      //[-RENAME=Error]
+    "WGPUStatus_Force32"     //[-RENAME=Force32]
 };
 
 enum WGPUStencilOperation {
-    "WGPUStencilOperation_Undefined",       //[-RENAME=Undefined]
-    "WGPUStencilOperation_Keep",            //[-RENAME=Keep]
-    "WGPUStencilOperation_Zero",            //[-RENAME=Zero]
-    "WGPUStencilOperation_Replace",         //[-RENAME=Replace]
-    "WGPUStencilOperation_Invert",          //[-RENAME=Invert]
-    "WGPUStencilOperation_IncrementClamp",  //[-RENAME=IncrementClamp]
-    "WGPUStencilOperation_DecrementClamp",  //[-RENAME=DecrementClamp]
-    "WGPUStencilOperation_IncrementWrap",   //[-RENAME=IncrementWrap]
-    "WGPUStencilOperation_DecrementWrap",   //[-RENAME=DecrementWrap]
-    "WGPUStencilOperation_Force32"          //[-RENAME=Force32]
+    "WGPUStencilOperation_Undefined",         //[-RENAME=Undefined]
+    "WGPUStencilOperation_Keep",              //[-RENAME=Keep]
+    "WGPUStencilOperation_Zero",              //[-RENAME=Zero]
+    "WGPUStencilOperation_Replace",           //[-RENAME=Replace]
+    "WGPUStencilOperation_Invert",            //[-RENAME=Invert]
+    "WGPUStencilOperation_IncrementClamp",    //[-RENAME=IncrementClamp]
+    "WGPUStencilOperation_DecrementClamp",    //[-RENAME=DecrementClamp]
+    "WGPUStencilOperation_IncrementWrap",     //[-RENAME=IncrementWrap]
+    "WGPUStencilOperation_DecrementWrap",     //[-RENAME=DecrementWrap]
+    "WGPUStencilOperation_Force32"            //[-RENAME=Force32]
 };
 
 enum WGPUStorageTextureAccess {
-    "WGPUStorageTextureAccess_BindingNotUsed",  //[-RENAME=BindingNotUsed]
-    "WGPUStorageTextureAccess_Undefined",       //[-RENAME=Undefined]
-    "WGPUStorageTextureAccess_WriteOnly",       //[-RENAME=WriteOnly]
-    "WGPUStorageTextureAccess_ReadOnly",        //[-RENAME=ReadOnly]
-    "WGPUStorageTextureAccess_ReadWrite",       //[-RENAME=ReadWrite]
-    "WGPUStorageTextureAccess_Force32"          //[-RENAME=Force32]
+    "WGPUStorageTextureAccess_BindingNotUsed",    //[-RENAME=BindingNotUsed]
+    "WGPUStorageTextureAccess_Undefined",         //[-RENAME=Undefined]
+    "WGPUStorageTextureAccess_WriteOnly",         //[-RENAME=WriteOnly]
+    "WGPUStorageTextureAccess_ReadOnly",          //[-RENAME=ReadOnly]
+    "WGPUStorageTextureAccess_ReadWrite",         //[-RENAME=ReadWrite]
+    "WGPUStorageTextureAccess_Force32"            //[-RENAME=Force32]
 };
 
 enum WGPUStoreOp {
-    "WGPUStoreOp_Undefined",           //[-RENAME=Undefined]
-    "WGPUStoreOp_Store",               //[-RENAME=Store]
-    "WGPUStoreOp_Discard",             //[-RENAME=Discard]
-    "WGPUStoreOp_Force32"              //[-RENAME=Force32]
+    "WGPUStoreOp_Undefined",    //[-RENAME=Undefined]
+    "WGPUStoreOp_Store",        //[-RENAME=Store]
+    "WGPUStoreOp_Discard",      //[-RENAME=Discard]
+    "WGPUStoreOp_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUSType {
-    "WGPUSType_ShaderSourceSPIRV",                  //[-RENAME=ShaderSourceSPIRV]
-    "WGPUSType_ShaderSourceWGSL",                   //[-RENAME=ShaderSourceWGSL]
-    "WGPUSType_RenderPassMaxDrawCount",             //[-RENAME=RenderPassMaxDrawCount]
-    "WGPUSType_SurfaceSourceMetalLayer",            //[-RENAME=SurfaceSourceMetalLayer]
-    "WGPUSType_SurfaceSourceWindowsHWND",           //[-RENAME=SurfaceSourceWindowsHWND]
-    "WGPUSType_SurfaceSourceXlibWindow",            //[-RENAME=SurfaceSourceXlibWindow]
-    "WGPUSType_SurfaceSourceWaylandSurface",        //[-RENAME=SurfaceSourceWaylandSurface]
-    "WGPUSType_SurfaceSourceAndroidNativeWindow",   //[-RENAME=SurfaceSourceAndroidNativeWindow]
-    "WGPUSType_SurfaceSourceXCBWindow",             //[-RENAME=SurfaceSourceXCBWindow]
-    "WGPUSType_SurfaceColorManagement",             //[-RENAME=SurfaceColorManagement]
-    "WGPUSType_RequestAdapterWebXROptions",         //[-RENAME=RequestAdapterWebXROptions]
+    "WGPUSType_ShaderSourceSPIRV",                   //[-RENAME=ShaderSourceSPIRV]
+    "WGPUSType_ShaderSourceWGSL",                    //[-RENAME=ShaderSourceWGSL]
+    "WGPUSType_RenderPassMaxDrawCount",              //[-RENAME=RenderPassMaxDrawCount]
+    "WGPUSType_SurfaceSourceMetalLayer",             //[-RENAME=SurfaceSourceMetalLayer]
+    "WGPUSType_SurfaceSourceWindowsHWND",            //[-RENAME=SurfaceSourceWindowsHWND]
+    "WGPUSType_SurfaceSourceXlibWindow",             //[-RENAME=SurfaceSourceXlibWindow]
+    "WGPUSType_SurfaceSourceWaylandSurface",         //[-RENAME=SurfaceSourceWaylandSurface]
+    "WGPUSType_SurfaceSourceAndroidNativeWindow",    //[-RENAME=SurfaceSourceAndroidNativeWindow]
+    "WGPUSType_SurfaceSourceXCBWindow",              //[-RENAME=SurfaceSourceXCBWindow]
+    "WGPUSType_SurfaceColorManagement",              //[-RENAME=SurfaceColorManagement]
+    "WGPUSType_RequestAdapterWebXROptions",          //[-RENAME=RequestAdapterWebXROptions]
     // "WGPUSType_EmscriptenSurfaceSourceCanvasHTMLSelector",  // TODO missing in wgpu-native header
     // "WGPUSType_DawnCompilationMessageUtf16",  // TODO missing in wgpu-native header
-    "WGPUSType_Force32"                             //[-RENAME=Force32]
+    "WGPUSType_Force32"                              //[-RENAME=Force32]
 };
 
 // enum WGPUSubgroupMatrixComponentType {     // TODO missing in wgpu-native header
-//     "WGPUSubgroupMatrixComponentType_F32", //[-RENAME=F32]
-//     "WGPUSubgroupMatrixComponentType_F16", //[-RENAME=F16]
-//     "WGPUSubgroupMatrixComponentType_U32", //[-RENAME=U32]
-//     "WGPUSubgroupMatrixComponentType_I32", //[-RENAME=I32]
-//     "WGPUSubgroupMatrixComponentType_Force32" //[-RENAME=Force32]
 // };
 
 enum WGPUSurfaceGetCurrentTextureStatus {
-    "WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal",    //[-RENAME=SuccessOptimal]
-    "WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal", //[-RENAME=SuccessSuboptimal]
-    "WGPUSurfaceGetCurrentTextureStatus_Timeout",           //[-RENAME=Timeout]
-    "WGPUSurfaceGetCurrentTextureStatus_Outdated",          //[-RENAME=Outdated]
-    "WGPUSurfaceGetCurrentTextureStatus_Lost",              //[-RENAME=Lost]
-    "WGPUSurfaceGetCurrentTextureStatus_Error",             //[-RENAME=Error]
-    "WGPUSurfaceGetCurrentTextureStatus_Force32"            //[-RENAME=Force32]
+    "WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal",       //[-RENAME=SuccessOptimal]
+    "WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal",    //[-RENAME=SuccessSuboptimal]
+    "WGPUSurfaceGetCurrentTextureStatus_Timeout",              //[-RENAME=Timeout]
+    "WGPUSurfaceGetCurrentTextureStatus_Outdated",             //[-RENAME=Outdated]
+    "WGPUSurfaceGetCurrentTextureStatus_Lost",                 //[-RENAME=Lost]
+    "WGPUSurfaceGetCurrentTextureStatus_Error",                //[-RENAME=Error]
+    "WGPUSurfaceGetCurrentTextureStatus_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUTextureAspect {
-    "WGPUTextureAspect_Undefined",     //[-RENAME=Undefined]
-    "WGPUTextureAspect_All",           //[-RENAME=All]
-    "WGPUTextureAspect_StencilOnly",   //[-RENAME=StencilOnly]
-    "WGPUTextureAspect_DepthOnly",     //[-RENAME=DepthOnly]
-    "WGPUTextureAspect_Force32"        //[-RENAME=Force32]
+    "WGPUTextureAspect_Undefined",      //[-RENAME=Undefined]
+    "WGPUTextureAspect_All",            //[-RENAME=All]
+    "WGPUTextureAspect_StencilOnly",    //[-RENAME=StencilOnly]
+    "WGPUTextureAspect_DepthOnly",      //[-RENAME=DepthOnly]
+    "WGPUTextureAspect_Force32"         //[-RENAME=Force32]
 };
 
 enum WGPUTextureDimension {
-    "WGPUTextureDimension_Undefined",  //[-RENAME=Undefined]
-    "WGPUTextureDimension_1D",         //[-RENAME=_1D]
-    "WGPUTextureDimension_2D",         //[-RENAME=_2D]
-    "WGPUTextureDimension_3D",         //[-RENAME=_3D]
-    "WGPUTextureDimension_Force32"     //[-RENAME=Force32]
+    "WGPUTextureDimension_Undefined",    //[-RENAME=Undefined]
+    "WGPUTextureDimension_1D",           //[-RENAME=_1D]
+    "WGPUTextureDimension_2D",           //[-RENAME=_2D]
+    "WGPUTextureDimension_3D",           //[-RENAME=_3D]
+    "WGPUTextureDimension_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUTextureFormat {
-    "WGPUTextureFormat_Undefined",     //[-RENAME=Undefined]
-    "WGPUTextureFormat_R8Unorm",       //[-RENAME=R8Unorm]
-    "WGPUTextureFormat_R8Snorm",       //[-RENAME=R8Snorm]
-    "WGPUTextureFormat_R8Uint",        //[-RENAME=R8Uint]
-    "WGPUTextureFormat_R8Sint",        //[-RENAME=R8Sint]
-    "WGPUTextureFormat_R16Uint",       //[-RENAME=R16Uint]
-    "WGPUTextureFormat_R16Sint",       //[-RENAME=R16Sint]
-    "WGPUTextureFormat_R16Float",      //[-RENAME=R16Float]
-    "WGPUTextureFormat_RG8Unorm",      //[-RENAME=RG8Unorm]
-    "WGPUTextureFormat_RG8Snorm",      //[-RENAME=RG8Snorm]
-    "WGPUTextureFormat_RG8Uint",       //[-RENAME=RG8Uint]
-    "WGPUTextureFormat_RG8Sint",       //[-RENAME=RG8Sint]
-    "WGPUTextureFormat_R32Float",      //[-RENAME=R32Float]
-    "WGPUTextureFormat_R32Uint",       //[-RENAME=R32Uint]
-    "WGPUTextureFormat_R32Sint",       //[-RENAME=R32Sint]
-    "WGPUTextureFormat_RG16Uint",      //[-RENAME=RG16Uint]
-    "WGPUTextureFormat_RG16Sint",      //[-RENAME=RG16Sint]
-    "WGPUTextureFormat_RG16Float",     //[-RENAME=RG16Float]
-    "WGPUTextureFormat_RGBA8Unorm",    //[-RENAME=RGBA8Unorm]
-    "WGPUTextureFormat_RGBA8UnormSrgb", //[-RENAME=RGBA8UnormSrgb]
-    "WGPUTextureFormat_RGBA8Snorm",    //[-RENAME=RGBA8Snorm]
-    "WGPUTextureFormat_RGBA8Uint",     //[-RENAME=RGBA8Uint]
-    "WGPUTextureFormat_RGBA8Sint",     //[-RENAME=RGBA8Sint]
-    "WGPUTextureFormat_BGRA8Unorm",    //[-RENAME=BGRA8Unorm]
-    "WGPUTextureFormat_BGRA8UnormSrgb", //[-RENAME=BGRA8UnormSrgb]
-    "WGPUTextureFormat_RGB10A2Uint",   //[-RENAME=RGB10A2Uint]
-    "WGPUTextureFormat_RGB10A2Unorm",  //[-RENAME=RGB10A2Unorm]
-    "WGPUTextureFormat_RG11B10Ufloat", //[-RENAME=RG11B10Ufloat]
-    "WGPUTextureFormat_RGB9E5Ufloat",  //[-RENAME=RGB9E5Ufloat]
-    "WGPUTextureFormat_RG32Float",     //[-RENAME=RG32Float]
-    "WGPUTextureFormat_RG32Uint",      //[-RENAME=RG32Uint]
-    "WGPUTextureFormat_RG32Sint",      //[-RENAME=RG32Sint]
-    "WGPUTextureFormat_RGBA16Uint",    //[-RENAME=RGBA16Uint]
-    "WGPUTextureFormat_RGBA16Sint",    //[-RENAME=RGBA16Sint]
-    "WGPUTextureFormat_RGBA16Float",   //[-RENAME=RGBA16Float]
-    "WGPUTextureFormat_RGBA32Float",   //[-RENAME=RGBA32Float]
-    "WGPUTextureFormat_RGBA32Uint",    //[-RENAME=RGBA32Uint]
-    "WGPUTextureFormat_RGBA32Sint",    //[-RENAME=RGBA32Sint]
-    "WGPUTextureFormat_Stencil8",      //[-RENAME=Stencil8]
-    "WGPUTextureFormat_Depth16Unorm",  //[-RENAME=Depth16Unorm]
-    "WGPUTextureFormat_Depth24Plus",   //[-RENAME=Depth24Plus]
-    "WGPUTextureFormat_Depth24PlusStencil8", //[-RENAME=Depth24PlusStencil8]
-    "WGPUTextureFormat_Depth32Float",  //[-RENAME=Depth32Float]
-    "WGPUTextureFormat_Depth32FloatStencil8", //[-RENAME=Depth32FloatStencil8]
-    "WGPUTextureFormat_BC1RGBAUnorm",  //[-RENAME=BC1RGBAUnorm]
-    "WGPUTextureFormat_BC1RGBAUnormSrgb", //[-RENAME=BC1RGBAUnormSrgb]
-    "WGPUTextureFormat_BC2RGBAUnorm",  //[-RENAME=BC2RGBAUnorm]
-    "WGPUTextureFormat_BC2RGBAUnormSrgb", //[-RENAME=BC2RGBAUnormSrgb]
-    "WGPUTextureFormat_BC3RGBAUnorm",  //[-RENAME=BC3RGBAUnorm]
-    "WGPUTextureFormat_BC3RGBAUnormSrgb", //[-RENAME=BC3RGBAUnormSrgb]
-    "WGPUTextureFormat_BC4RUnorm",     //[-RENAME=BC4RUnorm]
-    "WGPUTextureFormat_BC4RSnorm",     //[-RENAME=BC4RSnorm]
-    "WGPUTextureFormat_BC5RGUnorm",    //[-RENAME=BC5RGUnorm]
-    "WGPUTextureFormat_BC5RGSnorm",    //[-RENAME=BC5RGSnorm]
-    "WGPUTextureFormat_BC6HRGBUfloat", //[-RENAME=BC6HRGBUfloat]
-    "WGPUTextureFormat_BC6HRGBFloat",  //[-RENAME=BC6HRGBFloat]
-    "WGPUTextureFormat_BC7RGBAUnorm",  //[-RENAME=BC7RGBAUnorm]
-    "WGPUTextureFormat_BC7RGBAUnormSrgb", //[-RENAME=BC7RGBAUnormSrgb]
-    "WGPUTextureFormat_ETC2RGB8Unorm", //[-RENAME=ETC2RGB8Unorm]
-    "WGPUTextureFormat_ETC2RGB8UnormSrgb", //[-RENAME=ETC2RGB8UnormSrgb]
-    "WGPUTextureFormat_ETC2RGB8A1Unorm", //[-RENAME=ETC2RGB8A1Unorm]
-    "WGPUTextureFormat_ETC2RGB8A1UnormSrgb", //[-RENAME=ETC2RGB8A1UnormSrgb]
-    "WGPUTextureFormat_ETC2RGBA8Unorm", //[-RENAME=ETC2RGBA8Unorm]
-    "WGPUTextureFormat_ETC2RGBA8UnormSrgb", //[-RENAME=ETC2RGBA8UnormSrgb]
-    "WGPUTextureFormat_EACR11Unorm",   //[-RENAME=EACR11Unorm]
-    "WGPUTextureFormat_EACR11Snorm",   //[-RENAME=EACR11Snorm]
-    "WGPUTextureFormat_EACRG11Unorm",  //[-RENAME=EACRG11Unorm]
-    "WGPUTextureFormat_EACRG11Snorm",  //[-RENAME=EACRG11Snorm]
-    "WGPUTextureFormat_ASTC4x4Unorm",  //[-RENAME=ASTC4x4Unorm]
-    "WGPUTextureFormat_ASTC4x4UnormSrgb", //[-RENAME=ASTC4x4UnormSrgb]
-    "WGPUTextureFormat_ASTC5x4Unorm",  //[-RENAME=ASTC5x4Unorm]
-    "WGPUTextureFormat_ASTC5x4UnormSrgb", //[-RENAME=ASTC5x4UnormSrgb]
-    "WGPUTextureFormat_ASTC5x5Unorm",  //[-RENAME=ASTC5x5Unorm]
-    "WGPUTextureFormat_ASTC5x5UnormSrgb", //[-RENAME=ASTC5x5UnormSrgb]
-    "WGPUTextureFormat_ASTC6x5Unorm",  //[-RENAME=ASTC6x5Unorm]
-    "WGPUTextureFormat_ASTC6x5UnormSrgb", //[-RENAME=ASTC6x5UnormSrgb]
-    "WGPUTextureFormat_ASTC6x6Unorm",  //[-RENAME=ASTC6x6Unorm]
-    "WGPUTextureFormat_ASTC6x6UnormSrgb", //[-RENAME=ASTC6x6UnormSrgb]
-    "WGPUTextureFormat_ASTC8x5Unorm",  //[-RENAME=ASTC8x5Unorm]
-    "WGPUTextureFormat_ASTC8x5UnormSrgb", //[-RENAME=ASTC8x5UnormSrgb]
-    "WGPUTextureFormat_ASTC8x6Unorm",  //[-RENAME=ASTC8x6Unorm]
-    "WGPUTextureFormat_ASTC8x6UnormSrgb", //[-RENAME=ASTC8x6UnormSrgb]
-    "WGPUTextureFormat_ASTC8x8Unorm",  //[-RENAME=ASTC8x8Unorm]
-    "WGPUTextureFormat_ASTC8x8UnormSrgb", //[-RENAME=ASTC8x8UnormSrgb]
-    "WGPUTextureFormat_ASTC10x5Unorm", //[-RENAME=ASTC10x5Unorm]
-    "WGPUTextureFormat_ASTC10x5UnormSrgb", //[-RENAME=ASTC10x5UnormSrgb]
-    "WGPUTextureFormat_ASTC10x6Unorm", //[-RENAME=ASTC10x6Unorm]
-    "WGPUTextureFormat_ASTC10x6UnormSrgb", //[-RENAME=ASTC10x6UnormSrgb]
-    "WGPUTextureFormat_ASTC10x8Unorm", //[-RENAME=ASTC10x8Unorm]
-    "WGPUTextureFormat_ASTC10x8UnormSrgb", //[-RENAME=ASTC10x8UnormSrgb]
-    "WGPUTextureFormat_ASTC10x10Unorm", //[-RENAME=ASTC10x10Unorm]
-    "WGPUTextureFormat_ASTC10x10UnormSrgb", //[-RENAME=ASTC10x10UnormSrgb]
-    "WGPUTextureFormat_ASTC12x10Unorm", //[-RENAME=ASTC12x10Unorm]
-    "WGPUTextureFormat_ASTC12x10UnormSrgb", //[-RENAME=ASTC12x10UnormSrgb]
-    "WGPUTextureFormat_ASTC12x12Unorm", //[-RENAME=ASTC12x12Unorm]
-    "WGPUTextureFormat_ASTC12x12UnormSrgb", //[-RENAME=ASTC12x12UnormSrgb]
-    "WGPUTextureFormat_Force32"        //[-RENAME=Force32]
+    "WGPUTextureFormat_Undefined",               //[-RENAME=Undefined]
+    "WGPUTextureFormat_R8Unorm",                 //[-RENAME=R8Unorm]
+    "WGPUTextureFormat_R8Snorm",                 //[-RENAME=R8Snorm]
+    "WGPUTextureFormat_R8Uint",                  //[-RENAME=R8Uint]
+    "WGPUTextureFormat_R8Sint",                  //[-RENAME=R8Sint]
+    "WGPUTextureFormat_R16Uint",                 //[-RENAME=R16Uint]
+    "WGPUTextureFormat_R16Sint",                 //[-RENAME=R16Sint]
+    "WGPUTextureFormat_R16Float",                //[-RENAME=R16Float]
+    "WGPUTextureFormat_RG8Unorm",                //[-RENAME=RG8Unorm]
+    "WGPUTextureFormat_RG8Snorm",                //[-RENAME=RG8Snorm]
+    "WGPUTextureFormat_RG8Uint",                 //[-RENAME=RG8Uint]
+    "WGPUTextureFormat_RG8Sint",                 //[-RENAME=RG8Sint]
+    "WGPUTextureFormat_R32Float",                //[-RENAME=R32Float]
+    "WGPUTextureFormat_R32Uint",                 //[-RENAME=R32Uint]
+    "WGPUTextureFormat_R32Sint",                 //[-RENAME=R32Sint]
+    "WGPUTextureFormat_RG16Uint",                //[-RENAME=RG16Uint]
+    "WGPUTextureFormat_RG16Sint",                //[-RENAME=RG16Sint]
+    "WGPUTextureFormat_RG16Float",               //[-RENAME=RG16Float]
+    "WGPUTextureFormat_RGBA8Unorm",              //[-RENAME=RGBA8Unorm]
+    "WGPUTextureFormat_RGBA8UnormSrgb",          //[-RENAME=RGBA8UnormSrgb]
+    "WGPUTextureFormat_RGBA8Snorm",              //[-RENAME=RGBA8Snorm]
+    "WGPUTextureFormat_RGBA8Uint",               //[-RENAME=RGBA8Uint]
+    "WGPUTextureFormat_RGBA8Sint",               //[-RENAME=RGBA8Sint]
+    "WGPUTextureFormat_BGRA8Unorm",              //[-RENAME=BGRA8Unorm]
+    "WGPUTextureFormat_BGRA8UnormSrgb",          //[-RENAME=BGRA8UnormSrgb]
+    "WGPUTextureFormat_RGB10A2Uint",             //[-RENAME=RGB10A2Uint]
+    "WGPUTextureFormat_RGB10A2Unorm",            //[-RENAME=RGB10A2Unorm]
+    "WGPUTextureFormat_RG11B10Ufloat",           //[-RENAME=RG11B10Ufloat]
+    "WGPUTextureFormat_RGB9E5Ufloat",            //[-RENAME=RGB9E5Ufloat]
+    "WGPUTextureFormat_RG32Float",               //[-RENAME=RG32Float]
+    "WGPUTextureFormat_RG32Uint",                //[-RENAME=RG32Uint]
+    "WGPUTextureFormat_RG32Sint",                //[-RENAME=RG32Sint]
+    "WGPUTextureFormat_RGBA16Uint",              //[-RENAME=RGBA16Uint]
+    "WGPUTextureFormat_RGBA16Sint",              //[-RENAME=RGBA16Sint]
+    "WGPUTextureFormat_RGBA16Float",             //[-RENAME=RGBA16Float]
+    "WGPUTextureFormat_RGBA32Float",             //[-RENAME=RGBA32Float]
+    "WGPUTextureFormat_RGBA32Uint",              //[-RENAME=RGBA32Uint]
+    "WGPUTextureFormat_RGBA32Sint",              //[-RENAME=RGBA32Sint]
+    "WGPUTextureFormat_Stencil8",                //[-RENAME=Stencil8]
+    "WGPUTextureFormat_Depth16Unorm",            //[-RENAME=Depth16Unorm]
+    "WGPUTextureFormat_Depth24Plus",             //[-RENAME=Depth24Plus]
+    "WGPUTextureFormat_Depth24PlusStencil8",     //[-RENAME=Depth24PlusStencil8]
+    "WGPUTextureFormat_Depth32Float",            //[-RENAME=Depth32Float]
+    "WGPUTextureFormat_Depth32FloatStencil8",    //[-RENAME=Depth32FloatStencil8]
+    "WGPUTextureFormat_BC1RGBAUnorm",            //[-RENAME=BC1RGBAUnorm]
+    "WGPUTextureFormat_BC1RGBAUnormSrgb",        //[-RENAME=BC1RGBAUnormSrgb]
+    "WGPUTextureFormat_BC2RGBAUnorm",            //[-RENAME=BC2RGBAUnorm]
+    "WGPUTextureFormat_BC2RGBAUnormSrgb",        //[-RENAME=BC2RGBAUnormSrgb]
+    "WGPUTextureFormat_BC3RGBAUnorm",            //[-RENAME=BC3RGBAUnorm]
+    "WGPUTextureFormat_BC3RGBAUnormSrgb",        //[-RENAME=BC3RGBAUnormSrgb]
+    "WGPUTextureFormat_BC4RUnorm",               //[-RENAME=BC4RUnorm]
+    "WGPUTextureFormat_BC4RSnorm",               //[-RENAME=BC4RSnorm]
+    "WGPUTextureFormat_BC5RGUnorm",              //[-RENAME=BC5RGUnorm]
+    "WGPUTextureFormat_BC5RGSnorm",              //[-RENAME=BC5RGSnorm]
+    "WGPUTextureFormat_BC6HRGBUfloat",           //[-RENAME=BC6HRGBUfloat]
+    "WGPUTextureFormat_BC6HRGBFloat",            //[-RENAME=BC6HRGBFloat]
+    "WGPUTextureFormat_BC7RGBAUnorm",            //[-RENAME=BC7RGBAUnorm]
+    "WGPUTextureFormat_BC7RGBAUnormSrgb",        //[-RENAME=BC7RGBAUnormSrgb]
+    "WGPUTextureFormat_ETC2RGB8Unorm",           //[-RENAME=ETC2RGB8Unorm]
+    "WGPUTextureFormat_ETC2RGB8UnormSrgb",       //[-RENAME=ETC2RGB8UnormSrgb]
+    "WGPUTextureFormat_ETC2RGB8A1Unorm",         //[-RENAME=ETC2RGB8A1Unorm]
+    "WGPUTextureFormat_ETC2RGB8A1UnormSrgb",     //[-RENAME=ETC2RGB8A1UnormSrgb]
+    "WGPUTextureFormat_ETC2RGBA8Unorm",          //[-RENAME=ETC2RGBA8Unorm]
+    "WGPUTextureFormat_ETC2RGBA8UnormSrgb",      //[-RENAME=ETC2RGBA8UnormSrgb]
+    "WGPUTextureFormat_EACR11Unorm",             //[-RENAME=EACR11Unorm]
+    "WGPUTextureFormat_EACR11Snorm",             //[-RENAME=EACR11Snorm]
+    "WGPUTextureFormat_EACRG11Unorm",            //[-RENAME=EACRG11Unorm]
+    "WGPUTextureFormat_EACRG11Snorm",            //[-RENAME=EACRG11Snorm]
+    "WGPUTextureFormat_ASTC4x4Unorm",            //[-RENAME=ASTC4x4Unorm]
+    "WGPUTextureFormat_ASTC4x4UnormSrgb",        //[-RENAME=ASTC4x4UnormSrgb]
+    "WGPUTextureFormat_ASTC5x4Unorm",            //[-RENAME=ASTC5x4Unorm]
+    "WGPUTextureFormat_ASTC5x4UnormSrgb",        //[-RENAME=ASTC5x4UnormSrgb]
+    "WGPUTextureFormat_ASTC5x5Unorm",            //[-RENAME=ASTC5x5Unorm]
+    "WGPUTextureFormat_ASTC5x5UnormSrgb",        //[-RENAME=ASTC5x5UnormSrgb]
+    "WGPUTextureFormat_ASTC6x5Unorm",            //[-RENAME=ASTC6x5Unorm]
+    "WGPUTextureFormat_ASTC6x5UnormSrgb",        //[-RENAME=ASTC6x5UnormSrgb]
+    "WGPUTextureFormat_ASTC6x6Unorm",            //[-RENAME=ASTC6x6Unorm]
+    "WGPUTextureFormat_ASTC6x6UnormSrgb",        //[-RENAME=ASTC6x6UnormSrgb]
+    "WGPUTextureFormat_ASTC8x5Unorm",            //[-RENAME=ASTC8x5Unorm]
+    "WGPUTextureFormat_ASTC8x5UnormSrgb",        //[-RENAME=ASTC8x5UnormSrgb]
+    "WGPUTextureFormat_ASTC8x6Unorm",            //[-RENAME=ASTC8x6Unorm]
+    "WGPUTextureFormat_ASTC8x6UnormSrgb",        //[-RENAME=ASTC8x6UnormSrgb]
+    "WGPUTextureFormat_ASTC8x8Unorm",            //[-RENAME=ASTC8x8Unorm]
+    "WGPUTextureFormat_ASTC8x8UnormSrgb",        //[-RENAME=ASTC8x8UnormSrgb]
+    "WGPUTextureFormat_ASTC10x5Unorm",           //[-RENAME=ASTC10x5Unorm]
+    "WGPUTextureFormat_ASTC10x5UnormSrgb",       //[-RENAME=ASTC10x5UnormSrgb]
+    "WGPUTextureFormat_ASTC10x6Unorm",           //[-RENAME=ASTC10x6Unorm]
+    "WGPUTextureFormat_ASTC10x6UnormSrgb",       //[-RENAME=ASTC10x6UnormSrgb]
+    "WGPUTextureFormat_ASTC10x8Unorm",           //[-RENAME=ASTC10x8Unorm]
+    "WGPUTextureFormat_ASTC10x8UnormSrgb",       //[-RENAME=ASTC10x8UnormSrgb]
+    "WGPUTextureFormat_ASTC10x10Unorm",          //[-RENAME=ASTC10x10Unorm]
+    "WGPUTextureFormat_ASTC10x10UnormSrgb",      //[-RENAME=ASTC10x10UnormSrgb]
+    "WGPUTextureFormat_ASTC12x10Unorm",          //[-RENAME=ASTC12x10Unorm]
+    "WGPUTextureFormat_ASTC12x10UnormSrgb",      //[-RENAME=ASTC12x10UnormSrgb]
+    "WGPUTextureFormat_ASTC12x12Unorm",          //[-RENAME=ASTC12x12Unorm]
+    "WGPUTextureFormat_ASTC12x12UnormSrgb",      //[-RENAME=ASTC12x12UnormSrgb]
+    "WGPUTextureFormat_Force32"                  //[-RENAME=Force32]
 };
 
 enum WGPUTextureSampleType {
-    "WGPUTextureSampleType_BindingNotUsed", //[-RENAME=BindingNotUsed]
-    "WGPUTextureSampleType_Undefined", //[-RENAME=Undefined]
-    "WGPUTextureSampleType_Float",     //[-RENAME=Float]
-    "WGPUTextureSampleType_UnfilterableFloat", //[-RENAME=UnfilterableFloat]
-    "WGPUTextureSampleType_Depth",     //[-RENAME=Depth]
-    "WGPUTextureSampleType_Sint",      //[-RENAME=Sint]
-    "WGPUTextureSampleType_Uint",      //[-RENAME=Uint]
-    "WGPUTextureSampleType_Force32"    //[-RENAME=Force32]
+    "WGPUTextureSampleType_BindingNotUsed",       //[-RENAME=BindingNotUsed]
+    "WGPUTextureSampleType_Undefined",            //[-RENAME=Undefined]
+    "WGPUTextureSampleType_Float",                //[-RENAME=Float]
+    "WGPUTextureSampleType_UnfilterableFloat",    //[-RENAME=UnfilterableFloat]
+    "WGPUTextureSampleType_Depth",                //[-RENAME=Depth]
+    "WGPUTextureSampleType_Sint",                 //[-RENAME=Sint]
+    "WGPUTextureSampleType_Uint",                 //[-RENAME=Uint]
+    "WGPUTextureSampleType_Force32"               //[-RENAME=Force32]
 };
 
 enum WGPUTextureViewDimension {
-    "WGPUTextureViewDimension_Undefined", //[-RENAME=Undefined]
-    "WGPUTextureViewDimension_1D",     //[-RENAME=_1D]
-    "WGPUTextureViewDimension_2D",     //[-RENAME=_2D]
-    "WGPUTextureViewDimension_2DArray", //[-RENAME=_2DArray]
-    "WGPUTextureViewDimension_Cube",   //[-RENAME=Cube]
-    "WGPUTextureViewDimension_CubeArray", //[-RENAME=CubeArray]
-    "WGPUTextureViewDimension_3D",     //[-RENAME=_3D]
-    "WGPUTextureViewDimension_Force32" //[-RENAME=Force32]
+    "WGPUTextureViewDimension_Undefined",    //[-RENAME=Undefined]
+    "WGPUTextureViewDimension_1D",           //[-RENAME=_1D]
+    "WGPUTextureViewDimension_2D",           //[-RENAME=_2D]
+    "WGPUTextureViewDimension_2DArray",      //[-RENAME=_2DArray]
+    "WGPUTextureViewDimension_Cube",         //[-RENAME=Cube]
+    "WGPUTextureViewDimension_CubeArray",    //[-RENAME=CubeArray]
+    "WGPUTextureViewDimension_3D",           //[-RENAME=_3D]
+    "WGPUTextureViewDimension_Force32"       //[-RENAME=Force32]
 };
 
  enum WGPUToneMappingMode {
-     "WGPUToneMappingMode_Standard", //[-RENAME=Standard]
-     "WGPUToneMappingMode_Extended", //[-RENAME=Extended]
-     "WGPUToneMappingMode_Force32" //[-RENAME=Force32]
+    "WGPUToneMappingMode_Standard",    //[-RENAME=Standard]
+    "WGPUToneMappingMode_Extended",    //[-RENAME=Extended]
+    "WGPUToneMappingMode_Force32"      //[-RENAME=Force32]
  };
 
 enum WGPUVertexFormat {
-    "WGPUVertexFormat_Uint8",          //[-RENAME=Uint8]
-    "WGPUVertexFormat_Uint8x2",        //[-RENAME=Uint8x2]
-    "WGPUVertexFormat_Uint8x4",        //[-RENAME=Uint8x4]
-    "WGPUVertexFormat_Sint8",          //[-RENAME=Sint8]
-    "WGPUVertexFormat_Sint8x2",        //[-RENAME=Sint8x2]
-    "WGPUVertexFormat_Sint8x4",        //[-RENAME=Sint8x4]
-    "WGPUVertexFormat_Unorm8",         //[-RENAME=Unorm8]
-    "WGPUVertexFormat_Unorm8x2",       //[-RENAME=Unorm8x2]
-    "WGPUVertexFormat_Unorm8x4",       //[-RENAME=Unorm8x4]
-    "WGPUVertexFormat_Snorm8",         //[-RENAME=Snorm8]
-    "WGPUVertexFormat_Snorm8x2",       //[-RENAME=Snorm8x2]
-    "WGPUVertexFormat_Snorm8x4",       //[-RENAME=Snorm8x4]
-    "WGPUVertexFormat_Uint16",         //[-RENAME=Uint16]
-    "WGPUVertexFormat_Uint16x2",       //[-RENAME=Uint16x2]
-    "WGPUVertexFormat_Uint16x4",       //[-RENAME=Uint16x4]
-    "WGPUVertexFormat_Sint16",         //[-RENAME=Sint16]
-    "WGPUVertexFormat_Sint16x2",       //[-RENAME=Sint16x2]
-    "WGPUVertexFormat_Sint16x4",       //[-RENAME=Sint16x4]
-    "WGPUVertexFormat_Unorm16",        //[-RENAME=Unorm16]
-    "WGPUVertexFormat_Unorm16x2",      //[-RENAME=Unorm16x2]
-    "WGPUVertexFormat_Unorm16x4",      //[-RENAME=Unorm16x4]
-    "WGPUVertexFormat_Snorm16",        //[-RENAME=Snorm16]
-    "WGPUVertexFormat_Snorm16x2",      //[-RENAME=Snorm16x2]
-    "WGPUVertexFormat_Snorm16x4",      //[-RENAME=Snorm16x4]
-    "WGPUVertexFormat_Float16",        //[-RENAME=Float16]
-    "WGPUVertexFormat_Float16x2",      //[-RENAME=Float16x2]
-    "WGPUVertexFormat_Float16x4",      //[-RENAME=Float16x4]
-    "WGPUVertexFormat_Float32",        //[-RENAME=Float32]
-    "WGPUVertexFormat_Float32x2",      //[-RENAME=Float32x2]
-    "WGPUVertexFormat_Float32x3",      //[-RENAME=Float32x3]
-    "WGPUVertexFormat_Float32x4",      //[-RENAME=Float32x4]
-    "WGPUVertexFormat_Uint32",         //[-RENAME=Uint32]
-    "WGPUVertexFormat_Uint32x2",       //[-RENAME=Uint32x2]
-    "WGPUVertexFormat_Uint32x3",       //[-RENAME=Uint32x3]
-    "WGPUVertexFormat_Uint32x4",       //[-RENAME=Uint32x4]
-    "WGPUVertexFormat_Sint32",         //[-RENAME=Sint32]
-    "WGPUVertexFormat_Sint32x2",       //[-RENAME=Sint32x2]
-    "WGPUVertexFormat_Sint32x3",       //[-RENAME=Sint32x3]
-    "WGPUVertexFormat_Sint32x4",       //[-RENAME=Sint32x4]
-    "WGPUVertexFormat_Unorm10_10_10_2", //[-RENAME=Unorm10_10_10_2]
-    "WGPUVertexFormat_Unorm8x4BGRA",   //[-RENAME=Unorm8x4BGRA]
-    "WGPUVertexFormat_Force32"         //[-RENAME=Force32]
+    "WGPUVertexFormat_Uint8",              //[-RENAME=Uint8]
+    "WGPUVertexFormat_Uint8x2",            //[-RENAME=Uint8x2]
+    "WGPUVertexFormat_Uint8x4",            //[-RENAME=Uint8x4]
+    "WGPUVertexFormat_Sint8",              //[-RENAME=Sint8]
+    "WGPUVertexFormat_Sint8x2",            //[-RENAME=Sint8x2]
+    "WGPUVertexFormat_Sint8x4",            //[-RENAME=Sint8x4]
+    "WGPUVertexFormat_Unorm8",             //[-RENAME=Unorm8]
+    "WGPUVertexFormat_Unorm8x2",           //[-RENAME=Unorm8x2]
+    "WGPUVertexFormat_Unorm8x4",           //[-RENAME=Unorm8x4]
+    "WGPUVertexFormat_Snorm8",             //[-RENAME=Snorm8]
+    "WGPUVertexFormat_Snorm8x2",           //[-RENAME=Snorm8x2]
+    "WGPUVertexFormat_Snorm8x4",           //[-RENAME=Snorm8x4]
+    "WGPUVertexFormat_Uint16",             //[-RENAME=Uint16]
+    "WGPUVertexFormat_Uint16x2",           //[-RENAME=Uint16x2]
+    "WGPUVertexFormat_Uint16x4",           //[-RENAME=Uint16x4]
+    "WGPUVertexFormat_Sint16",             //[-RENAME=Sint16]
+    "WGPUVertexFormat_Sint16x2",           //[-RENAME=Sint16x2]
+    "WGPUVertexFormat_Sint16x4",           //[-RENAME=Sint16x4]
+    "WGPUVertexFormat_Unorm16",            //[-RENAME=Unorm16]
+    "WGPUVertexFormat_Unorm16x2",          //[-RENAME=Unorm16x2]
+    "WGPUVertexFormat_Unorm16x4",          //[-RENAME=Unorm16x4]
+    "WGPUVertexFormat_Snorm16",            //[-RENAME=Snorm16]
+    "WGPUVertexFormat_Snorm16x2",          //[-RENAME=Snorm16x2]
+    "WGPUVertexFormat_Snorm16x4",          //[-RENAME=Snorm16x4]
+    "WGPUVertexFormat_Float16",            //[-RENAME=Float16]
+    "WGPUVertexFormat_Float16x2",          //[-RENAME=Float16x2]
+    "WGPUVertexFormat_Float16x4",          //[-RENAME=Float16x4]
+    "WGPUVertexFormat_Float32",            //[-RENAME=Float32]
+    "WGPUVertexFormat_Float32x2",          //[-RENAME=Float32x2]
+    "WGPUVertexFormat_Float32x3",          //[-RENAME=Float32x3]
+    "WGPUVertexFormat_Float32x4",          //[-RENAME=Float32x4]
+    "WGPUVertexFormat_Uint32",             //[-RENAME=Uint32]
+    "WGPUVertexFormat_Uint32x2",           //[-RENAME=Uint32x2]
+    "WGPUVertexFormat_Uint32x3",           //[-RENAME=Uint32x3]
+    "WGPUVertexFormat_Uint32x4",           //[-RENAME=Uint32x4]
+    "WGPUVertexFormat_Sint32",             //[-RENAME=Sint32]
+    "WGPUVertexFormat_Sint32x2",           //[-RENAME=Sint32x2]
+    "WGPUVertexFormat_Sint32x3",           //[-RENAME=Sint32x3]
+    "WGPUVertexFormat_Sint32x4",           //[-RENAME=Sint32x4]
+    "WGPUVertexFormat_Unorm10_10_10_2",    //[-RENAME=Unorm10_10_10_2]
+    "WGPUVertexFormat_Unorm8x4BGRA",       //[-RENAME=Unorm8x4BGRA]
+    "WGPUVertexFormat_Force32"             //[-RENAME=Force32]
 };
 
 enum WGPUVertexStepMode {
     "WGPUVertexStepMode_Undefined",    //[-RENAME=Undefined]
     "WGPUVertexStepMode_Vertex",       //[-RENAME=Vertex]
-    "WGPUVertexStepMode_Instance",    //[-RENAME=Instance]
+    "WGPUVertexStepMode_Instance",     //[-RENAME=Instance]
     "WGPUVertexStepMode_Force32"       //[-RENAME=Force32]
 };
 
 enum WGPUWaitStatus {
-    "WGPUWaitStatus_Success",          //[-RENAME=Success]
-    "WGPUWaitStatus_TimedOut",         //[-RENAME=TimedOut]
+    "WGPUWaitStatus_Success",     //[-RENAME=Success]
+    "WGPUWaitStatus_TimedOut",    //[-RENAME=TimedOut]
     // "WGPUWaitStatus_Error",    // TODO missing in wgpu-native header
-    "WGPUWaitStatus_Force32"           //[-RENAME=Force32]
+    "WGPUWaitStatus_Force32"      //[-RENAME=Force32]
 };
 
 enum WGPUWGSLLanguageFeatureName {
-    "WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures",  //[-RENAME=ReadonlyAndReadwriteStorageTextures]
-    "WGPUWGSLLanguageFeatureName_Packed4x8IntegerDotProduct",           //[-RENAME=Packed4x8IntegerDotProduct]
-    "WGPUWGSLLanguageFeatureName_UnrestrictedPointerParameters",        //[-RENAME=UnrestrictedPointerParameters]
-    "WGPUWGSLLanguageFeatureName_PointerCompositeAccess",               //[-RENAME=PointerCompositeAccess]
-    "WGPUWGSLLanguageFeatureName_UniformBufferStandardLayout",           //[-RENAME=UniformBufferStandardLayout]
-    "WGPUWGSLLanguageFeatureName_SubgroupId",                            //[-RENAME=SubgroupId]
-    "WGPUWGSLLanguageFeatureName_TextureAndSamplerLet",                  //[-RENAME=TextureAndSamplerLet]
-    "WGPUWGSLLanguageFeatureName_SubgroupUniformity",                    //[-RENAME=SubgroupUniformity]
-    "WGPUWGSLLanguageFeatureName_TextureFormatsTier1",                   //[-RENAME=TextureFormatsTier1]
-    "WGPUWGSLLanguageFeatureName_LinearIndexing",                        //[-RENAME=LinearIndexing]
+    "WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures",    //[-RENAME=ReadonlyAndReadwriteStorageTextures]
+    "WGPUWGSLLanguageFeatureName_Packed4x8IntegerDotProduct",             //[-RENAME=Packed4x8IntegerDotProduct]
+    "WGPUWGSLLanguageFeatureName_UnrestrictedPointerParameters",          //[-RENAME=UnrestrictedPointerParameters]
+    "WGPUWGSLLanguageFeatureName_PointerCompositeAccess",                 //[-RENAME=PointerCompositeAccess]
+    "WGPUWGSLLanguageFeatureName_UniformBufferStandardLayout",            //[-RENAME=UniformBufferStandardLayout]
+    "WGPUWGSLLanguageFeatureName_SubgroupId",                             //[-RENAME=SubgroupId]
+    "WGPUWGSLLanguageFeatureName_TextureAndSamplerLet",                   //[-RENAME=TextureAndSamplerLet]
+    "WGPUWGSLLanguageFeatureName_SubgroupUniformity",                     //[-RENAME=SubgroupUniformity]
+    "WGPUWGSLLanguageFeatureName_TextureFormatsTier1",                    //[-RENAME=TextureFormatsTier1]
+    "WGPUWGSLLanguageFeatureName_LinearIndexing",                         //[-RENAME=LinearIndexing]
     // "WGPUWGSLLanguageFeatureName_SizedBindingArray",   // TODO missing in wgpu-native header
-    "WGPUWGSLLanguageFeatureName_Force32"                               //[-RENAME=Force32]
+    "WGPUWGSLLanguageFeatureName_Force32"                                 //[-RENAME=Force32]
 };
 
 enum WGPUInstanceFeatureName {

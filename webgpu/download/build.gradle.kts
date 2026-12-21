@@ -121,21 +121,14 @@ tasks.register("webgpu_download_glfw_windows") {
     }
 }
 
-val platforms = mapOf(
-    "windows_x86_64_debug" to Pair("windows", "x86_64-msvc-debug"),
-    "windows_x86_64" to Pair("windows", "x86_64-msvc-release"),
-    "windows_aarch64" to Pair("windows", "aarch64-msvc-release"),
-    "linux_x86_64" to Pair("linux", "x86_64-release"),
-    "linux_aarch64" to Pair("linux", "aarch64-release"),
-    "macos_x86_64" to Pair("macos", "x86_64-release"),
-    "macos_aarch64" to Pair("macos", "aarch64-release"),
-    "android_x86_64" to Pair("android", "x86_64-release"),
-    "android_aarch64" to Pair("android", "aarch64-release"),
-    "android_i686" to Pair("android", "i686-release"),
-    "android_armv7" to Pair("android", "armv7-release")
-)
-
-platforms.forEach { (platform, pair) ->
-    val (os, arch) = pair
-    registerDownloadTask(platform, os, arch)
-}
+registerDownloadTask("windows_x86_64_debug", "windows", "x86_64-msvc-debug")
+registerDownloadTask("windows_x86_64", "windows", "x86_64-msvc-release")
+registerDownloadTask("windows_aarch64", "windows", "aarch64-msvc-release")
+registerDownloadTask("linux_x86_64", "linux", "x86_64-release")
+registerDownloadTask("linux_aarch64", "linux", "aarch64-release")
+registerDownloadTask("macos_x86_64", "macos", "x86_64-release")
+registerDownloadTask("macos_aarch64", "macos", "aarch64-release")
+registerDownloadTask("android_x86_64", "android", "x86_64-release")
+registerDownloadTask("android_aarch64", "android", "aarch64-release")
+registerDownloadTask("android_i686", "android", "i686-release")
+registerDownloadTask("android_armv7", "android", "armv7-release")

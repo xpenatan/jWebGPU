@@ -4,18 +4,21 @@
 [![Maven Central Version](https://img.shields.io/maven-central/v/com.github.xpenatan.jWebGPU/webgpu-core)](https://central.sonatype.com/namespace/com.github.xpenatan.jWebGPU)
 [![Snapshot](https://img.shields.io/badge/snapshot-commit--SNAPSHOT-red)](https://central.sonatype.com/service/rest/repository/browse/maven-snapshots/com/github/xpenatan/jWebGPU/)
 
-Java bindings for WebGPU on desktop (JNI, FFM and TeaVM C), Android and the browser.
+Java bindings for WebGPU on desktop (JNI and FFM), Android (JNI) and the browser (TeaVM and WebAssembly).
+
+`master` uses jParser 2.0. The [jparser-1.x branch](https://github.com/xpenatan/jWebGPU/tree/jparser-1.x) preserves the previous API and TeaVM C artifacts.
 
 <img width="790" height="592" alt="jWebGPU Studio demo" src="https://github.com/user-attachments/assets/21317836-0c92-4457-9354-22b494cfc438" />
 
 ## Get started
 
-- **Run the examples:** [jWebGPU-Examples](https://github.com/xpenatan/jWebGPU-Examples) includes desktop, Android and browser setup.
+[Run the examples](examples/README.md) against the bindings in this checkout. See [Moving to jParser 2.0](#moving-to-jparser-20) for the new API.
+
 - **Try it:** [browser demo](https://xpenatan.github.io/jWebGPU/index.html?demo=studio) or [Android app](https://play.google.com/store/apps/details?id=com.github.xpenatan.webgpu.demo).
 
 ## Add to your project
 
-For snapshots, copy the version from the summary of a successful [Build Snapshot](https://github.com/xpenatan/jWebGPU/actions/workflows/snapshot.yml) run. It uses the first seven characters of the triggering commit followed by `-SNAPSHOT`. Replace the example below with that version and use it for all jWebGPU dependencies.
+Use Java 17 or later for core, JNI and web. FFM requires Java 25. For snapshots, copy the version from the summary of a successful [Build Snapshot](https://github.com/xpenatan/jWebGPU/actions/workflows/snapshot.yml) run. It uses the first seven characters of the triggering commit followed by `-SNAPSHOT`. Replace the example below with that version and use it for all jWebGPU dependencies.
 
 ```kotlin
 repositories {
@@ -54,10 +57,12 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("com.github.xpenatan.jWebGPU:webgpu-desktop-jni:$jWebGPUVersion")
+    implementation("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion")
     runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-desktop-jni-wgpu_windows_x64:$jWebGPUVersion")
 }
 ```
+
+The existing `webgpu-desktop-jni` coordinate forwards to `webgpu-jni` through its POM. Desktop native artifact names stay the same.
 
 ### Desktop FFM
 
@@ -65,11 +70,12 @@ Requires JDK 25.
 
 ```kotlin
 dependencies {
-    compileOnly("com.github.xpenatan.jWebGPU:webgpu-core:$jWebGPUVersion")
     implementation("com.github.xpenatan.jWebGPU:webgpu-desktop-ffm:$jWebGPUVersion")
     runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-desktop-ffm-wgpu_windows_x64:$jWebGPUVersion")
 }
 ```
+
+Choose one native backend per process. WGPU and Dawn both supply the same logical library, `jWebGPU`. For Dawn replace `-wgpu_` with `-dawn_`. Desktop artifact suffixes are `windows_x64`, `linux_x64`, `mac_x64` and `mac_arm64`.
 
 For JNI/FFM, run with `--enable-native-access=ALL-UNNAMED`. Initialize through `JWebGPULoader.init(...)` before using WebGPU. Do not add `webgpu-core` to the runtime classpath; jParser dependencies are transitive.
 
@@ -83,7 +89,9 @@ dependencies {
 }
 ```
 
-The AAR includes the JNI runtime and native libraries. For Dawn, use `webgpu-android-dawn` instead; include only one backend AAR.
+Choose one backend. The `webgpu-android-wgpu` and `webgpu-android-dawn` AARs each package four native ABIs and depend on `webgpu-jni`.
+
+**Android migration.** The Android backend now owns the surface bridge. If you use `JWebGPUAndroid.setSurface`, copy [JWebGPUAndroid.java](examples/backend/android/src/main/java/com/github/xpenatan/webgpu/JWebGPUAndroid.java) into your Android source set once. Keep the package, class name and native method name intact, including in minified builds. Attach the surface with `JWebGPUAndroid.setSurface(window, surface)`. After releasing the WebGPU surface, detach with `JWebGPUAndroid.setSurface(window, null)` and dispose the window. See [AndroidApplication](examples/backend/android/src/main/java/com/github/xpenatan/webgpu/backend/android/AndroidApplication.java).
 
 ### Browser WebGPU
 
@@ -96,29 +104,63 @@ dependencies {
 }
 ```
 
-Package the JavaScript/WASM resources with the TeaVM output and serve over localhost or HTTPS. The [browser example](https://github.com/xpenatan/jWebGPU-Examples#browser) includes the build and server configuration.
+Serve `jWebGPU.js` and `jWebGPU.wasm` from the web payload JAR together over localhost or HTTPS. Load `jWebGPU.js` and the Java binding JAR's `META-INF/jparser/web/loaders/wasm/jWebGPU.loader.js` before starting the TeaVM application. Browser WebGPU uses Dawn.
 
-### Desktop TeaVM C
+## Moving to jParser 2.0
 
-Use a TeaVM C application and the target platform's native compiler.
+Use the generated facade after loading. The overload `init(JWebGPUBackend.DAWN, listener)` also checks the packaged backend.
 
-```kotlin
-dependencies {
-    implementation("com.github.xpenatan.jWebGPU:webgpu-desktop-c-wgpu_windows_x64:$jWebGPUVersion")
+```java
+JWebGPULoader.init((success, failure) -> {
+    if (!success) throw new IllegalStateException(failure);
+    JWebGPU gpu = new JWebGPU();
+    WGPUInstance instance = gpu.createWGPUInstance();
+    try {
+        if (!instance.isValid()) throw new IllegalStateException("WebGPU unavailable");
+        instance.release();
+    } finally {
+        instance.dispose();
+    }
+});
+```
+
+Use `gpu.createWGPU…()` for owned wrappers. `dispose()` frees the wrapper. `close()` is an alias. Generated bindings report invalid handles and native call failures with `JParserException`. For a WebGPU handle, call `release()` once before closing it. Use `destroyHandle()` for explicit GPU destruction when required. Creation methods such as `device.createBuffer(descriptor, buffer)` fill caller-owned outputs. Keep descriptors and any referenced data alive through the native call. Nested views such as `descriptor.getSize()` borrow the parent.
+
+Each outstanding request needs its own registration. Keep the instance, registration and output alive until completion. For example, an application can retain these as fields.
+
+```java
+WGPUAdapter adapter = gpu.createWGPUAdapter();
+WGPURequestAdapterCallbackRegistration request = gpu.createWGPURequestAdapterCallbackRegistration();
+request.setCallback((status, borrowed, message) -> {
+    if (status == WGPURequestAdapterStatus.Success && adapter.takeFrom(borrowed)) {
+        // Signal the application that it can use adapter after this callback.
+    }
+});
+instance.requestAdapter(options, WGPUCallbackMode.AllowProcessEvents, request);
+```
+
+Pump `instance.processEvents()` on desktop for this mode. On web use `AllowSpontaneous` and return to the browser event loop. Close the registration outside the callback after completion, failure or cancellation. A late result with no listener is released. Use `takeFrom` on an empty adapter, device or pipeline before the callback returns. Copy any compilation information you need during the callback. Keep device-lost and uncaptured-error registrations until the device and its children have been released. WGPU 29 reports `InternalError` for asynchronous pipeline creation and `CallbackCancelled` for compilation info. Use Dawn for those operations.
+
+After loading the backend, pass combined flags directly to the binding with `descriptor.setUsage(WGPUBufferUsage.MapRead.or(WGPUBufferUsage.CopyDst))`. Check a returned flag with `buffer.getUsage().contains(WGPUBufferUsage.MapRead)`.
+
+Each enum type shares one temporary `CUSTOM` value across all threads. Consume the result of `or()`, `and()`, or an unknown native value immediately. Save `getValue()` if you need the integer later. Concurrent callers must synchronize the whole operation, including the binding call.
+
+The generated queue writes, encoder immediates and mapped readback accept `NativeBuffer` instead of the old NIO overloads. Offsets and slice lengths are bytes.
+
+```java
+try (var data = gpu.memory().ints(4)) {
+    data.set(1, 42);
+    queue.writeBuffer(buffer, 0, data.bytes().slice(4, 4).asReadOnly());
 }
 ```
 
-This artifact brings the Java bindings and C runtime transitively.
-
-For all desktop native artifacts, replace `windows_x64` with `linux_x64`, `mac_x64` or `mac_arm64` to match the target. Replace `wgpu` with `dawn` to use Dawn; load it with `JWebGPULoader.init(JWebGPUBackend.DAWN, listener)`. The browser chooses its own backend.
-
-Complete desktop JNI/FFM, Android and browser applications are in [jWebGPU-Examples](https://github.com/xpenatan/jWebGPU-Examples).
+Keep the allocation open through each call. After a successful read mapping, pass a writable slice to `buffer.getConstMappedRange(offset, destination)`. Stop using mapped views before unmapping or destroying the buffer.
 
 ## Building from source
 
 ### 1. Install tools and generate bindings
 
-Use **JDK 25** with `JAVA_HOME` set. Install the tools for the target you want to build:
+Use **JDK 25** with `JAVA_HOME` set and CMake 3.20 or newer. Android and web also require Ninja on PATH. Install the tools for the target you want to build:
 
 | Target | Required tools |
 | --- | --- |
@@ -138,8 +180,14 @@ cd jWebGPU
 Run from this checkout. Commands below use the Windows wrapper; on Linux/macOS use `./gradlew` instead of `.\gradlew.bat` and run `chmod +x gradlew` if needed.
 
 ```powershell
-.\gradlew.bat :webgpu:builder:jParser_generate
+.\gradlew.bat :webgpu:builder:api_generate_sources
 ```
+
+On a fresh checkout, the generation task above creates the Java API in `webgpu/core` and the JNI, FFM and web implementations in `webgpu/bindings/{jni,ffm,web}`. Compilation also runs generation automatically. Git ignores these generated Java sources.
+
+The JNI binding packages desktop native JARs and Android AARs. Desktop builds need no Android SDK. Only the example Android backend imports `android.view.Surface`.
+
+Gradle and IDE sync use the published jParser snapshot pinned in `gradle/libs.versions.toml`. To develop against a local checkout, pass `-PuseLocalJParser=true`. This uses `../jParser` unless you also specify `-PjParserPath=...`.
 
 ### 2. Download and build your target
 
@@ -151,57 +199,63 @@ For every desktop target, download the shared GLFW headers first. Despite its na
 .\gradlew.bat :webgpu:download:webgpu_download_glfw_windows
 ```
 
-Each desktop block builds JNI, FFM and TeaVM C. Omit the tasks for bridges you do not need.
+Each desktop block builds JNI and FFM. Omit the tasks for bridges you do not need.
 
 **Windows x64**
 
 ```powershell
 .\gradlew.bat :webgpu:download:webgpu_download_windows_x86_64_wgpu
-.\gradlew.bat :webgpu:builder:jParser_build_windows64_jni_wgpu :webgpu:builder:jParser_build_windows64_ffm_wgpu :webgpu:builder:jParser_build_windows64_teavm_c_wgpu
+.\gradlew.bat :webgpu:builder:jni_windows_x64_wgpu :webgpu:builder:ffm_windows_x64_wgpu
 ```
 
 **Linux x64**
 
 ```sh
 ./gradlew :webgpu:download:webgpu_download_linux_x86_64_wgpu
-./gradlew :webgpu:builder:jParser_build_linux64_jni_wgpu :webgpu:builder:jParser_build_linux64_ffm_wgpu :webgpu:builder:jParser_build_linux64_teavm_c_wgpu
+./gradlew :webgpu:builder:jni_linux_x64_wgpu :webgpu:builder:ffm_linux_x64_wgpu
 ```
 
 **macOS Intel (x64)**
 
 ```sh
 ./gradlew :webgpu:download:webgpu_download_macos_x86_64_wgpu
-./gradlew :webgpu:builder:jParser_build_mac64_jni_wgpu :webgpu:builder:jParser_build_mac64_ffm_wgpu :webgpu:builder:jParser_build_mac64_teavm_c_wgpu
+./gradlew :webgpu:builder:jni_macos_x64_wgpu :webgpu:builder:ffm_macos_x64_wgpu
 ```
 
 **macOS Apple Silicon (arm64)**
 
 ```sh
 ./gradlew :webgpu:download:webgpu_download_macos_aarch64_wgpu
-./gradlew :webgpu:builder:jParser_build_macArm_jni_wgpu :webgpu:builder:jParser_build_macArm_ffm_wgpu :webgpu:builder:jParser_build_macArm_teavm_c_wgpu
+./gradlew :webgpu:builder:jni_macos_arm64_wgpu :webgpu:builder:ffm_macos_arm64_wgpu
 ```
 
-**Android JNI** â€” download all four ABIs before building the native libraries:
+**Android JNI** — download all four ABIs before building the native libraries:
 
 ```powershell
 .\gradlew.bat :webgpu:download:webgpu_download_android_i686_wgpu :webgpu:download:webgpu_download_android_x86_64_wgpu
 .\gradlew.bat :webgpu:download:webgpu_download_android_armv7_wgpu :webgpu:download:webgpu_download_android_aarch64_wgpu
-.\gradlew.bat :webgpu:builder:jParser_build_android_jni_wgpu
+.\gradlew.bat :webgpu:builder:jni_android_wgpu
 ```
 
-**Browser WebGPU** â€” uses Emdawnwebgpu, without a WGPU/Dawn variant switch:
+**Browser WebGPU** — uses Emdawnwebgpu, without a WGPU/Dawn variant switch:
 
 ```powershell
 .\gradlew.bat :webgpu:download:webgpu_download_emdawnwebgpu
-.\gradlew.bat :webgpu:builder:jParser_build_web_wasm
+.\gradlew.bat :webgpu:builder:web_wasm_release
 ```
 
 ### 3. Use the build
 
-Native output is in `webgpu/builder/build/c++/libs/`.
+Desktop and Android builds stage binaries under `webgpu/builder/build/staged/`. The web payload is in `webgpu/bindings/web/build/emscripten/web_wasm/lib/`. Run the packaging task after building the matching target, for example `:webgpu:bindings:jni:nativeJar_wgpu_windows_x64`, `:webgpu:bindings:jni:bundleWgpuReleaseAar` or `:webgpu:bindings:web:wasmJar`. Rebuild natives after changing the IDL or C++.
 
-To run the local build, clone [jWebGPU-Examples](https://github.com/xpenatan/jWebGPU-Examples) beside this checkout, set `useLocalJWebGPU=true` and `jWebGPUPath=../jWebGPU` in its `gradle.properties`, then follow its platform run commands. `includeBuild` compiles the Java modules and packages the required artifacts automatically; no separate JAR tasks or publishing are needed. Rebuild the bindings and native bridge after source changes.
+After building the matching native target, run a demo directly from this checkout.
+
+```powershell
+.\gradlew.bat :examples:app:desktop:run --args=studio
+```
+
+See [examples](examples/README.md) for FFM, Dawn, Android, browser and frame capture options.
 
 For LibGDX integration, see [gdx-webgpu](https://github.com/MonstrousSoftware/gdx-webgpu).
 
-[Apache License 2.0](LICENSE) Â· [Sponsor](https://github.com/sponsors/xpenatan)
+[Apache License 2.0](LICENSE) · [Sponsor](https://github.com/sponsors/xpenatan)

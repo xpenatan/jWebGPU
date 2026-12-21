@@ -4,11 +4,11 @@ jWebGPUName = "jWebGPU"
 jWebGPURelease = "0.3.4"
 jWebGPUSnapshot = "-SNAPSHOT"
 
-javaMain = "1.8"
+javaMain = "17"
 javaWeb = "17"
 javaFFM = "25"
 
-jParser = "f8553da-SNAPSHOT"
+jParser = "e609c4c-SNAPSHOT"
 junit = "4.12"
 easyPublishing = "0.1.2"
 
@@ -17,24 +17,18 @@ wgpuNative = "29.0.1.1"
 dawnNatives = "7458"
 glfw = "3.4"
 
+lwjgl = "3.3.4"
+teavm = "0.17.1"
+
 [libraries]
-jParserLoaderCore = { module = "com.github.xpenatan.jParser:loader-core", version.ref = "jParser" }
-jParserApiCore = { module = "com.github.xpenatan.jParser:api-core", version.ref = "jParser" }
-jParserRuntimeBase = { module = "com.github.xpenatan.jParser:runtime-base", version.ref = "jParser" }
-jParserRuntimeCore = { module = "com.github.xpenatan.jParser:runtime-core", version.ref = "jParser" }
-jParserRuntimeJni = { module = "com.github.xpenatan.jParser:runtime-jni", version.ref = "jParser" }
-jParserRuntimeAndroid = { module = "com.github.xpenatan.jParser:runtime-android", version.ref = "jParser" }
-jParserRuntimeAndroidX86 = { module = "com.github.xpenatan.jParser:runtime-android_x86", version.ref = "jParser" }
-jParserRuntimeAndroidX8664 = { module = "com.github.xpenatan.jParser:runtime-android_x86_64", version.ref = "jParser" }
-jParserRuntimeAndroidArmeabiV7a = { module = "com.github.xpenatan.jParser:runtime-android_armeabi_v7a", version.ref = "jParser" }
-jParserRuntimeAndroidArm64V8a = { module = "com.github.xpenatan.jParser:runtime-android_arm64_v8a", version.ref = "jParser" }
-jParserRuntimeC = { module = "com.github.xpenatan.jParser:runtime-c", version.ref = "jParser" }
-jParserRuntimeDesktopFFM = { module = "com.github.xpenatan.jParser:runtime-desktop-ffm", version.ref = "jParser" }
-jParserRuntimeWeb = { module = "com.github.xpenatan.jParser:runtime-web", version.ref = "jParser" }
-jParserRuntimeWebWasm = { module = "com.github.xpenatan.jParser:runtime-web_wasm", version.ref = "jParser" }
+lwjglCore = { module = "org.lwjgl:lwjgl", version.ref = "lwjgl" }
+lwjglGlfw = { module = "org.lwjgl:lwjgl-glfw", version.ref = "lwjgl" }
+teavmJso = { module = "org.teavm:teavm-jso-apis", version.ref = "teavm" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
+androidApplication = { id = "com.android.application", version.ref = "androidGradlePlugin" }
+teavm = { id = "org.teavm", version.ref = "teavm" }
 easyPublishing = { id = "com.github.xpenatan.easy-publishing", version.ref = "easyPublishing" }
 jParser = { id = "com.github.xpenatan.jParser", version.ref = "jParser" }
 androidLibrary = { id = "com.android.library", version.ref = "androidGradlePlugin" }

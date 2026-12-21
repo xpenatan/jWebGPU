@@ -28,13 +28,9 @@ allprojects {
 easyPublishing {
     modules(
         ":webgpu:core",
-        ":webgpu:shared:jni",
-        ":webgpu:shared:c",
-        ":webgpu:desktop:c",
-        ":webgpu:desktop:jni",
-        ":webgpu:desktop:ffm",
-        ":webgpu:web:wasm",
-        ":webgpu:android:jni",
+        ":webgpu:bindings:jni",
+        ":webgpu:bindings:ffm",
+        ":webgpu:bindings:web",
     )
 
     groupId.set(libs.versions.jWebGPUGroup)
@@ -59,3 +55,20 @@ easyPublishing {
     scmConnection.set("scm:git:https://github.com/xpenatan/jWebGPU.git")
     scmDeveloperConnection.set("scm:git:ssh://git@github.com/xpenatan/jWebGPU.git")
 }
+
+// The core is a compile-only API. Each runtime ships its own implementation.
+fun Project.configureWebGpuHelpers() {
+    pluginManager.withPlugin("java") {
+        extensions.getByType<SourceSetContainer>().named("main") {
+            java.srcDir(rootProject.file("webgpu/base/src/main/java"))
+        }
+        tasks.matching { it.name == "sourcesJar" || it.name == "javadoc" }.configureEach {
+            dependsOn(":webgpu:builder:api_generate_sources")
+        }
+    }
+}
+
+project(":webgpu:core").configureWebGpuHelpers()
+project(":webgpu:bindings:jni").configureWebGpuHelpers()
+project(":webgpu:bindings:ffm").configureWebGpuHelpers()
+project(":webgpu:bindings:web").configureWebGpuHelpers()
