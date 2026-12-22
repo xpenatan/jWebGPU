@@ -24,11 +24,6 @@ android {
         }
     }
 
-    sourceSets {
-        named("wgpu") { jniLibs.directories.add("$rootDir/webgpu/builder/build/staged/wgpu/android") }
-        named("dawn") { jniLibs.directories.add("$rootDir/webgpu/builder/build/staged/dawn/android") }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.javaMain.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.javaMain.get())
@@ -38,7 +33,16 @@ android {
     }
 }
 
+val jni = project(":webgpu:bindings:jni")
+val classifiers = jni.layout.buildDirectory.dir("classifiers")
+val androidJars = jni.tasks.withType<Jar>().matching { it.name.contains("_android_") }
+
+// Respect native builds requested alongside the app without requiring the NDK for every launch.
+tasks.configureEach { mustRunAfter(androidJars) }
+
 dependencies {
     implementation(project(":examples:app:core"))
     implementation(project(":examples:backend:android"))
+    add("wgpuRuntimeOnly", fileTree(classifiers) { include("android-*-wgpu.jar") })
+    add("dawnRuntimeOnly", fileTree(classifiers) { include("android-*-dawn.jar") })
 }

@@ -23,7 +23,7 @@ The `buffers` demo draws a triangle and prints `bufferData = [0, 1, 2, 3, 4, 5, 
 
 ## Android
 
-The [Android backend](backend/android) depends on `:webgpu:bindings:jni` and supplies [JWebGPUAndroid](backend/android/src/main/java/com/github/xpenatan/webgpu/JWebGPUAndroid.java). Each app flavor loads its native libraries from `webgpu/builder/build/staged/<backend>/android/`. You can run the examples without building AARs.
+The [Android backend](backend/android) depends on `:webgpu:bindings:jni` and supplies [JWebGPUAndroid](backend/android/src/main/java/com/github/xpenatan/webgpu/JWebGPUAndroid.java). Each app flavor uses the corresponding `android-<abi>-<backend>.jar` files from `webgpu/bindings/jni/build/classifiers/`.
 
 Build `:webgpu:builder:jni_android_wgpu` or `:webgpu:builder:jni_android_dawn` after downloading that backend for all four ABIs. Connect a device or start an emulator with a supported GPU. Use host GPU acceleration if Dawn rejects the emulator's software Vulkan adapter.
 

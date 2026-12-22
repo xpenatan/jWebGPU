@@ -18,14 +18,15 @@ teavm {
 
 val web = project(":webgpu:bindings:web")
 evaluationDependsOn(web.path)
-val wasm = web.tasks.named<Jar>("wasmJar")
+val wasm = web.layout.buildDirectory.file("classifiers/wasm.jar")
 val bindings = web.tasks.named<Jar>("jar")
 val webDist by tasks.registering(Sync::class) {
-    dependsOn("generateJavaScript", wasm, bindings)
+    dependsOn("generateJavaScript", bindings)
+    mustRunAfter(":webgpu:bindings:web:web_wasm_jar")
     into(layout.buildDirectory.dir("dist"))
     from("src/main/web")
     from(layout.buildDirectory.dir("generated/teavm/js"))
-    from(zipTree(wasm.flatMap { it.archiveFile })) {
+    from(zipTree(wasm)) {
         include("*.js", "*.wasm")
     }
     from(zipTree(bindings.flatMap { it.archiveFile })) {

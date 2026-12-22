@@ -1,13 +1,7 @@
-import buildlogic.configureWasmJar
+import buildlogic.publishBinding
 
 plugins {
     id("java-library")
-}
-
-val moduleName = "webgpu-web"
-
-base {
-    archivesName.set(moduleName)
 }
 
 java {
@@ -17,21 +11,4 @@ java {
     withSourcesJar()
 }
 
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            artifactId = moduleName
-            from(components["java"])
-        }
-    }
-}
-
-val nativeRoot = layout.buildDirectory.dir("emscripten/web_wasm/lib").get().asFile
-configureWasmJar(
-    artifactName = "${moduleName}_wasm",
-    files = listOf(nativeRoot.resolve("jWebGPU.js"), nativeRoot.resolve("jWebGPU.wasm"))
-)
-
-tasks.named("wasmJar") {
-    mustRunAfter(":webgpu:builder:web_release_compile_wasm")
-}
+publishBinding("webgpu-web")

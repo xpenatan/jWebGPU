@@ -49,9 +49,9 @@ Library modules:
 - `:webgpu:builder` - jParser Gradle plugin build driver
 - `:webgpu:base` - ordinary Java helpers shared by core and runtime modules
 - `:webgpu:core` - generated Java API layer
-- `:webgpu:bindings:jni` - generated JNI Java runtime, desktop native JARs and native-only Android AARs
+- `:webgpu:bindings:jni` - generated JNI Java runtime, desktop and Android native classifier JARs
 - `:webgpu:bindings:ffm` - generated FFM Java runtime and desktop native packaging
-- `:webgpu:bindings:web` - generated TeaVM Java bindings (`webgpu-web`) and separate browser JavaScript/WASM payload (`webgpu-web_wasm`, packaged by `wasmJar`)
+- `:webgpu:bindings:web` - generated TeaVM Java bindings (`webgpu-web`) and the `wasm` classifier for browser JavaScript/WASM
 
 Demos live under `examples/app` and `examples/backend` and use local project dependencies. See `examples/README.md` for launch and verification commands. After building Windows JNI WGPU, run `.\gradlew.bat :examples:app:desktop:run --args=studio -Pframes=120` for a bounded smoke test.
 
@@ -60,7 +60,7 @@ Demos live under `examples/app` and `examples/backend` and use local project dep
 - Gradle defaults to the published jParser snapshot in `gradle/libs.versions.toml`. Use `-PuseLocalJParser=true` to opt into `../jParser` and optionally `-PjParserPath=...` to change its path. Keep TeaVM C on `jparser-1.x`.
 - Edit `jWebGPU.idl` and the implementation in `custom/`. Use `JavaName`, `OwnedFactory`, `BindTo`, `Ref` and `Value` as appropriate. Keep buffer hints on the declaration line.
 - Retained callbacks need one registration per request. Transfer results with `takeFrom` before the borrowed callback frame expires. Close registrations outside callbacks. Release native handles before closing owned wrappers.
-- The CMake implementation target consumes downloaded archives. Desktop and Android binaries stage in `webgpu/builder/build/staged`. The browser JS/Wasm pair installs under `webgpu/bindings/web/build/emscripten/web_wasm/lib`.
+- The CMake implementation target consumes downloaded archives. The binding modules write jParser JARs to `webgpu/bindings/<binding>/build/classifiers`. CI collects 16 JNI, 8 FFM and 1 web classifier for publication.
 - Select one backend per application. Verify Java packages and runtime behavior against the matching native build.
 
 ## 6) Build/Run Quick Path
@@ -95,10 +95,9 @@ Run the matching download tasks before building native libraries. On Linux and m
 .\gradlew.bat :webgpu:builder:ffm_macos_x64_dawn
 .\gradlew.bat :webgpu:builder:jni_macos_arm64_dawn
 .\gradlew.bat :webgpu:builder:ffm_macos_arm64_dawn
-.\gradlew.bat :webgpu:builder:web_wasm_release :webgpu:bindings:web:wasmJar
+.\gradlew.bat :webgpu:builder:web_wasm_release
 .\gradlew.bat :webgpu:builder:jni_android_wgpu
 .\gradlew.bat :webgpu:builder:jni_android_dawn
-.\gradlew.bat :webgpu:bindings:jni:bundleWgpuReleaseAar :webgpu:bindings:jni:bundleDawnReleaseAar
 ```
 
 ## 7) Validation Minimum
@@ -112,4 +111,4 @@ At minimum for build logic changes, run:
 .\gradlew.bat :webgpu:builder:tasks --group jParser --all
 ```
 
-For generated binding changes, also run the relevant native builder task and the runtime module JAR or flavor-specific AAR task that packages its output.
+For generated binding changes, also run the relevant native builder task and the binding module JAR tasks that package its output.

@@ -61,7 +61,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: windows-natives
-          path: ./webgpu/builder/build/staged/
+          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          if-no-files-found: error
 
   build_linux:
     name: Build Linux
@@ -108,7 +109,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: linux-natives
-          path: ./webgpu/builder/build/staged/
+          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          if-no-files-found: error
 
   build_mac:
     name: Build Mac (${{ matrix.platform }})
@@ -164,7 +166,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: mac-${{ matrix.platform }}-natives
-          path: ./webgpu/builder/build/staged/
+          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          if-no-files-found: error
 
   build_teavm:
     name: Build TeaVM
@@ -203,7 +206,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: teavm-natives
-          path: ./webgpu/bindings/web/build/emscripten/web_wasm/lib/
+          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          if-no-files-found: error
 
   build_android:
     name: Build Android
@@ -259,7 +263,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: android-natives
-          path: ./webgpu/builder/build/staged/
+          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          if-no-files-found: error
 
   upload_natives:
     name: Upload Natives
@@ -315,36 +320,12 @@ jobs:
       - name: Clean generated sources and outputs
         run: ./gradlew clean
 
-      - name: Download windows natives
+      - name: Download jParser classifier JARs
         uses: actions/download-artifact@v8
         with:
-          name: windows-natives
-          path: ./webgpu/builder/build/staged/
-
-      - name: Download linux natives
-        uses: actions/download-artifact@v8
-        with:
-          name: linux-natives
-          path: ./webgpu/builder/build/staged/
-
-      - name: Download mac natives
-        uses: actions/download-artifact@v8
-        with:
-          pattern: mac-*-natives
+          pattern: "*-natives"
           merge-multiple: true
-          path: ./webgpu/builder/build/staged/
-
-      - name: Download android natives
-        uses: actions/download-artifact@v8
-        with:
-          name: android-natives
-          path: ./webgpu/builder/build/staged/
-
-      - name: Download teavm natives
-        uses: actions/download-artifact@v8
-        with:
-          name: teavm-natives
-          path: ./webgpu/bindings/web/build/emscripten/web_wasm/lib/
+          path: ./webgpu/bindings/
 
       - name: Generate classes
         run: ./gradlew :webgpu:builder:api_generate_sources

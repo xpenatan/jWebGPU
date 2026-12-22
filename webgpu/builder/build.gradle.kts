@@ -72,32 +72,3 @@ jParser {
         linkerFlags("--closure-args=--externs=$emdawn/webgpu/src/webgpu-externs.js")
     }
 }
-
-// Keep host outputs separate when CI merges installations from several runners.
-val nativeTask = Regex("(jni|ffm)_(windows_x64|linux_x64|macos_x64|macos_arm64|android)_(wgpu|dawn)")
-tasks.configureEach {
-    val (bridge, platform, backend) = nativeTask.matchEntire(name)?.destructured ?: return@configureEach
-    val installed = layout.buildDirectory.dir("jParser/${bridge}_$backend").get().asFile
-    val staged = layout.buildDirectory.dir("staged/$backend").get().asFile
-    doLast {
-        if (platform == "android") {
-            fun stageAndroid(abi: String) {
-                installed.resolve("android-$abi-shared/lib/libjWebGPU.so")
-                    .copyTo(staged.resolve("android/$abi/libjWebGPU.so"), overwrite = true)
-            }
-            stageAndroid("arm64-v8a")
-            stageAndroid("armeabi-v7a")
-            stageAndroid("x86")
-            stageAndroid("x86_64")
-        } else {
-            val binary = when (platform) {
-                "windows_x64" -> "bin/jWebGPU.dll"
-                "linux_x64" -> "lib/libjWebGPU.so"
-                else -> "lib/libjWebGPU.dylib"
-            }
-            val source = installed.resolve("shared/$binary")
-            val folder = platform.replace("macos_", "mac_")
-            source.copyTo(staged.resolve("$folder/$bridge/${source.name}"), overwrite = true)
-        }
-    }
-}

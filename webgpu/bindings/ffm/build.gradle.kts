@@ -1,13 +1,7 @@
-import buildlogic.configureDesktopNativeJars
+import buildlogic.publishBinding
 
 plugins {
     id("java-library")
-}
-
-val moduleName = "webgpu-desktop-ffm"
-
-base {
-    archivesName.set(moduleName)
 }
 
 java {
@@ -17,16 +11,4 @@ java {
     withSourcesJar()
 }
 
-publishing {
-    publications {
-        create<MavenPublication>("maven") {
-            artifactId = moduleName
-            from(components["java"])
-        }
-    }
-}
-
-configureDesktopNativeJars(
-    bridge = "ffm",
-    artifactName = moduleName
-)
+publishBinding("webgpu-ffm")

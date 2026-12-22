@@ -12,16 +12,19 @@ val binding = when (bridge) {
 }
 val os = System.getProperty("os.name").lowercase()
 val platform = when {
-    os.startsWith("windows") -> "windows_x64"
-    os.startsWith("mac") -> if (System.getProperty("os.arch") == "aarch64") "mac_arm64" else "mac_x64"
-    else -> "linux_x64"
+    os.startsWith("windows") -> "windows-x86_64"
+    os.startsWith("mac") -> if (System.getProperty("os.arch") == "aarch64") "macos-aarch64" else "macos-x86_64"
+    else -> "linux-x86_64"
 }
+
+val nativeJar = project(binding).layout.buildDirectory.file("classifiers/$platform-$backend.jar")
+tasks.configureEach { mustRunAfter("$binding:${bridge}_${backend}_desktop_jar") }
 
 dependencies {
     implementation(project(":examples:app:core"))
     implementation(project(":examples:backend:desktop"))
     runtimeOnly(project(binding))
-    runtimeOnly(project(path = binding, configuration = "nativeRuntime_${backend}_$platform"))
+    runtimeOnly(files(nativeJar))
 }
 
 application {

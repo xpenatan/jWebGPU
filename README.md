@@ -29,6 +29,8 @@ repositories {
 val jWebGPUVersion = "abcdef1-SNAPSHOT"
 ```
 
+The four artifacts are `webgpu-core`, `webgpu-jni`, `webgpu-ffm` and `webgpu-web`. Native libraries and browser files are classifier JARs. These coordinates require a snapshot built with this layout. Snapshot `a0862c2-SNAPSHOT` and earlier versions use the [previous coordinates](https://github.com/xpenatan/jWebGPU/blob/a0862c2/README.md#add-to-your-project).
+
 ### Shared core module
 
 For code shared between platforms, add `include(":core")` to `settings.gradle.kts`. In `core/build.gradle.kts`, use the repositories and version above with:
@@ -58,11 +60,11 @@ dependencies {
 ```kotlin
 dependencies {
     implementation("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion")
-    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-desktop-jni-wgpu_windows_x64:$jWebGPUVersion")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion:windows-x86_64-wgpu")
 }
 ```
 
-The existing `webgpu-desktop-jni` coordinate forwards to `webgpu-jni` through its POM. Desktop native artifact names stay the same.
+Use `webgpu-jni` for both desktop and Android. The old `webgpu-desktop-jni` forwarding POM is retired.
 
 ### Desktop FFM
 
@@ -70,12 +72,12 @@ Requires JDK 25.
 
 ```kotlin
 dependencies {
-    implementation("com.github.xpenatan.jWebGPU:webgpu-desktop-ffm:$jWebGPUVersion")
-    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-desktop-ffm-wgpu_windows_x64:$jWebGPUVersion")
+    implementation("com.github.xpenatan.jWebGPU:webgpu-ffm:$jWebGPUVersion")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-ffm:$jWebGPUVersion:windows-x86_64-wgpu")
 }
 ```
 
-Choose one native backend per process. WGPU and Dawn both supply the same logical library, `jWebGPU`. For Dawn replace `-wgpu_` with `-dawn_`. Desktop artifact suffixes are `windows_x64`, `linux_x64`, `mac_x64` and `mac_arm64`.
+Choose one native backend per process. WGPU and Dawn both supply the same logical library, `jWebGPU`. For Dawn replace the final `-wgpu` with `-dawn`. Add a `runtimeOnly` dependency for each supported desktop platform. Both bindings offer `windows-x86_64`, `linux-x86_64`, `macos-x86_64` and `macos-aarch64`.
 
 For JNI/FFM, run with `--enable-native-access=ALL-UNNAMED`. Initialize through `JWebGPULoader.init(...)` before using WebGPU. Do not add `webgpu-core` to the runtime classpath; jParser dependencies are transitive.
 
@@ -85,11 +87,15 @@ Add `google()` to the repositories and set `minSdk = 29` or later.
 
 ```kotlin
 dependencies {
-    implementation("com.github.xpenatan.jWebGPU:webgpu-android-wgpu:$jWebGPUVersion")
+    implementation("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion:android-arm64-v8a-wgpu")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion:android-armeabi-v7a-wgpu")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion:android-x86-wgpu")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-jni:$jWebGPUVersion:android-x86_64-wgpu")
 }
 ```
 
-Choose one backend. The `webgpu-android-wgpu` and `webgpu-android-dawn` AARs each package four native ABIs and depend on `webgpu-jni`.
+Keep only the ABIs you ship. For Dawn replace the final `-wgpu` with `-dawn` on every classifier. The Android Gradle plugin packages the native libraries directly from the JARs.
 
 **Android migration.** The Android backend now owns the surface bridge. If you use `JWebGPUAndroid.setSurface`, copy [JWebGPUAndroid.java](examples/backend/android/src/main/java/com/github/xpenatan/webgpu/JWebGPUAndroid.java) into your Android source set once. Keep the package, class name and native method name intact, including in minified builds. Attach the surface with `JWebGPUAndroid.setSurface(window, surface)`. After releasing the WebGPU surface, detach with `JWebGPUAndroid.setSurface(window, null)` and dispose the window. See [AndroidApplication](examples/backend/android/src/main/java/com/github/xpenatan/webgpu/backend/android/AndroidApplication.java).
 
@@ -100,7 +106,7 @@ Use Java 17+ and a TeaVM application.
 ```kotlin
 dependencies {
     implementation("com.github.xpenatan.jWebGPU:webgpu-web:$jWebGPUVersion")
-    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-web_wasm:$jWebGPUVersion")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-web:$jWebGPUVersion:wasm")
 }
 ```
 
@@ -185,7 +191,7 @@ Run from this checkout. Commands below use the Windows wrapper; on Linux/macOS u
 
 On a fresh checkout, the generation task above creates the Java API in `webgpu/core` and the JNI, FFM and web implementations in `webgpu/bindings/{jni,ffm,web}`. Compilation also runs generation automatically. Git ignores these generated Java sources.
 
-The JNI binding packages desktop native JARs and Android AARs. Desktop builds need no Android SDK. Only the example Android backend imports `android.view.Surface`.
+The JNI binding packages desktop and Android native classifier JARs. Desktop builds need no Android SDK. Only the example Android backend imports `android.view.Surface`.
 
 Gradle and IDE sync use the published jParser snapshot pinned in `gradle/libs.versions.toml`. To develop against a local checkout, pass `-PuseLocalJParser=true`. This uses `../jParser` unless you also specify `-PjParserPath=...`.
 
@@ -246,7 +252,7 @@ Each desktop block builds JNI and FFM. Omit the tasks for bridges you do not nee
 
 ### 3. Use the build
 
-Desktop and Android builds stage binaries under `webgpu/builder/build/staged/`. The web payload is in `webgpu/bindings/web/build/emscripten/web_wasm/lib/`. Run the packaging task after building the matching target, for example `:webgpu:bindings:jni:nativeJar_wgpu_windows_x64`, `:webgpu:bindings:jni:bundleWgpuReleaseAar` or `:webgpu:bindings:web:wasmJar`. Rebuild natives after changing the IDL or C++.
+The builder tasks create classifier JARs in `webgpu/bindings/<binding>/build/classifiers/`. Rebuild the matching targets after changing the IDL or C++. CI collects the JARs from each runner before publishing the four modules.
 
 After building the matching native target, run a demo directly from this checkout.
 
