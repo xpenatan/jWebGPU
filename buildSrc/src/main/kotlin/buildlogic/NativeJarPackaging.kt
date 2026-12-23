@@ -51,7 +51,8 @@ fun Project.publishBinding(moduleName: String) {
         }
 
         if (binding == "web") {
-            attach("wasm")
+            attach("wasm-standalone")
+            attach("wasm-shared")
         } else {
             desktop("wgpu")
             desktop("dawn")

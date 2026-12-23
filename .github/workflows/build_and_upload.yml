@@ -200,13 +200,18 @@ jobs:
         run: ./gradlew :webgpu:download:webgpu_download_emdawnwebgpu
 
       - name: Build project
-        run: ./gradlew :webgpu:builder:web_wasm_release
+        run: |
+          ./gradlew :webgpu:builder:web_wasm_release :webgpu:builder:web_wasm_shared
+          test -s webgpu/bindings/web/build/classifiers/wasm-standalone.jar
+          test -s webgpu/bindings/web/build/classifiers/wasm-shared.jar
 
       - name: Upload natives
         uses: actions/upload-artifact@v7
         with:
           name: teavm-natives
-          path: ./webgpu/bindings/*/build/classifiers/*.jar
+          path: |
+            ./webgpu/bindings/*/build/classifiers/wasm-standalone.jar
+            ./webgpu/bindings/*/build/classifiers/wasm-shared.jar
           if-no-files-found: error
 
   build_android:

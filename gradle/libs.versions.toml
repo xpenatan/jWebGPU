@@ -8,7 +8,7 @@ javaMain = "17"
 javaWeb = "17"
 javaFFM = "25"
 
-jParser = "e609c4c-SNAPSHOT"
+jParser = "a391447-SNAPSHOT"
 junit = "4.12"
 easyPublishing = "0.1.2"
 

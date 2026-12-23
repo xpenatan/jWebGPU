@@ -106,11 +106,17 @@ Use Java 17+ and a TeaVM application.
 ```kotlin
 dependencies {
     implementation("com.github.xpenatan.jWebGPU:webgpu-web:$jWebGPUVersion")
-    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-web:$jWebGPUVersion:wasm")
+    runtimeOnly("com.github.xpenatan.jWebGPU:webgpu-web:$jWebGPUVersion:wasm-standalone")
 }
 ```
 
-Serve `jWebGPU.js` and `jWebGPU.wasm` from the web payload JAR together over localhost or HTTPS. Load `jWebGPU.js` and the Java binding JAR's `META-INF/jparser/web/loaders/wasm/jWebGPU.loader.js` before starting the TeaVM application. Browser WebGPU uses Dawn.
+Use exactly one runtime with the matching Java binding. The standalone factory owns a private heap. Select `wasm-shared` to let jWebGPU host compatible Emscripten side modules. Its position-independent main module provides the Dawn browser imports. On TeaVM Wasm GC, the module attaches to the running game's memory. The binding includes the metadata needed by stock gdx-teavm to find the selected classifier, so the game can use the normal asynchronous initialization without a jParser plugin or custom launcher. A game may have only one such host. Independent standalone libraries can run alongside it.
+
+The web binding exposes [WGPUWebBuffers](webgpu/base/src/web/java/com/github/xpenatan/webgpu/WGPUWebBuffers.java) for direct `ByteBuffer` uploads and mapped reads. Pass a direct buffer and the number of bytes from its current position. The call leaves the position unchanged. With a shared Wasm GC host these methods pass the original offset to the native binding. JavaScript and standalone builds pass a typed view. GPU transfers and copying a mapped range into the destination still take place. See the [browser examples](examples/README.md).
+
+For a local Gradle composite, substitute `com.github.xpenatan.jWebGPU:webgpu-web` with `:webgpu:bindings:web` inside `includeBuild`. Keep the classifier selectors. The same dependencies work with the local project, and gdx-teavm discovers the selected native resources from the JAR.
+
+The [web example](examples/app/web/build.gradle.kts) combines the binding registration with the application script. Serve the selected distribution over localhost or HTTPS. Both variants use `jWebGPU.js` and `jWebGPU.wasm`. Give each deployment its own versioned directory so caches keep the pair together. The previous `9b63d29-SNAPSHOT` only provides the old `wasm` classifier. The two explicit classifiers require the updated jParser and jWebGPU builds.
 
 ## Moving to jParser 2.0
 
@@ -130,7 +136,7 @@ JWebGPULoader.init((success, failure) -> {
 });
 ```
 
-Use `gpu.createWGPU…()` for owned wrappers. `dispose()` frees the wrapper. `close()` is an alias. Generated bindings report invalid handles and native call failures with `JParserException`. For a WebGPU handle, call `release()` once before closing it. Use `destroyHandle()` for explicit GPU destruction when required. Creation methods such as `device.createBuffer(descriptor, buffer)` fill caller-owned outputs. Keep descriptors and any referenced data alive through the native call. Nested views such as `descriptor.getSize()` borrow the parent.
+Use `gpu.createWGPUï¿½()` for owned wrappers. `dispose()` frees the wrapper. `close()` is an alias. Generated bindings report invalid handles and native call failures with `JParserException`. For a WebGPU handle, call `release()` once before closing it. Use `destroyHandle()` for explicit GPU destruction when required. Creation methods such as `device.createBuffer(descriptor, buffer)` fill caller-owned outputs. Keep descriptors and any referenced data alive through the native call. Nested views such as `descriptor.getSize()` borrow the parent.
 
 Each outstanding request needs its own registration. Keep the instance, registration and output alive until completion. For example, an application can retain these as fields.
 
@@ -235,7 +241,7 @@ Each desktop block builds JNI and FFM. Omit the tasks for bridges you do not nee
 ./gradlew :webgpu:builder:jni_macos_arm64_wgpu :webgpu:builder:ffm_macos_arm64_wgpu
 ```
 
-**Android JNI** — download all four ABIs before building the native libraries:
+**Android JNI** ï¿½ download all four ABIs before building the native libraries:
 
 ```powershell
 .\gradlew.bat :webgpu:download:webgpu_download_android_i686_wgpu :webgpu:download:webgpu_download_android_x86_64_wgpu
@@ -243,11 +249,12 @@ Each desktop block builds JNI and FFM. Omit the tasks for bridges you do not nee
 .\gradlew.bat :webgpu:builder:jni_android_wgpu
 ```
 
-**Browser WebGPU** — uses Emdawnwebgpu, without a WGPU/Dawn variant switch:
+**Browser WebGPU** ï¿½ uses Emdawnwebgpu, without a WGPU/Dawn variant switch:
 
 ```powershell
 .\gradlew.bat :webgpu:download:webgpu_download_emdawnwebgpu
 .\gradlew.bat :webgpu:builder:web_wasm_release
+.\gradlew.bat :webgpu:builder:web_wasm_shared
 ```
 
 ### 3. Use the build
@@ -264,4 +271,4 @@ See [examples](examples/README.md) for FFM, Dawn, Android, browser and frame cap
 
 For LibGDX integration, see [gdx-webgpu](https://github.com/MonstrousSoftware/gdx-webgpu).
 
-[Apache License 2.0](LICENSE) · [Sponsor](https://github.com/sponsors/xpenatan)
+[Apache License 2.0](LICENSE) ï¿½ [Sponsor](https://github.com/sponsors/xpenatan)

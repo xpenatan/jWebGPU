@@ -28,6 +28,12 @@ jParser {
         web {
             emscriptenToolchain()
             cmake("-G", "Ninja")
+            cppFlags("-fexceptions", "-mreference-types")
+            linkerFlags("-fexceptions", "-mreference-types", "--no-entry")
+            linkerFlags("-sMODULARIZE=1", "-sEXPORT_NAME=jp_jWebGPU")
+            linkerFlags("-sALLOW_MEMORY_GROWTH=1", "-sALLOW_TABLE_GROWTH=1")
+            linkerFlags("--use-port=$emdawn/emdawnwebgpu.port.py")
+            linkerFlags("--closure-args=--externs=$emdawn/webgpu/src/webgpu-externs.js")
         }
     }
 
@@ -63,12 +69,12 @@ jParser {
 
     web("release") {
         primaryArtifact()
-        cppFlags("-fexceptions")
-        linkerFlags("-fexceptions", "--no-entry")
-        linkerFlags("-sMODULARIZE=1", "-sEXPORT_NAME=jp_jWebGPU")
-        linkerFlags("-sALLOW_MEMORY_GROWTH=1", "-sALLOW_TABLE_GROWTH=1")
         linkerFlags("-sEXPORTED_RUNTIME_METHODS=HEAP8,UTF8ToString,addFunction,removeFunction")
-        linkerFlags("--use-port=$emdawn/emdawnwebgpu.port.py")
-        linkerFlags("--closure-args=--externs=$emdawn/webgpu/src/webgpu-externs.js")
+    }
+
+    // Emdawn's JS imports and native system libraries must be linked into the main.
+    web("shared") {
+        linkerFlags("-sMAIN_MODULE=1")
+        linkerFlags("-sEXPORTED_RUNTIME_METHODS=HEAP8,UTF8ToString,addFunction,removeFunction,loadDynamicLibrary")
     }
 }

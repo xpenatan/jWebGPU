@@ -42,7 +42,9 @@ After building `:webgpu:builder:web_wasm_release`, run
 .\gradlew.bat :examples:app:web:run
 ```
 
-Open [Studio](http://localhost:8080/) or [the vertex tutorial](http://localhost:8080/?demo=vertex) in a WebGPU browser. Stop the server with Ctrl+C. For deployment, run `:examples:app:web:webDist` and serve the entire `examples/app/web/build/dist/` directory over HTTPS.
+Open [Studio](http://localhost:8080/) or [the vertex tutorial](http://localhost:8080/?demo=vertex) in a WebGPU browser. Stop the server with Ctrl+C. For deployment, run `:examples:app:web:webDist` for standalone or `:examples:app:web:webDistShared` for a shared Emscripten host. Serve the selected directory (`examples/app/web/build/dist/` or `examples/app/web/build/dist-shared/`) over HTTPS. Both packages use the same Java binding and TeaVM JavaScript application.
+
+For TeaVM Wasm GC run `:examples:app:web:webDistWasm` for standalone or `:examples:app:web:webDistWasmShared` for shared. Serve `examples/app/web/build/dist-wasm/` or `examples/app/web/build/dist-wasm-shared/` respectively. Both run the same game. TeaVM creates the memory and the shared runtime attaches when the Java binding opens. Open `?demo=buffers` to upload bytes 0 through 15, clear the original direct slice and verify the GPU readback in that same slice.
 
 ## Demo sources
 

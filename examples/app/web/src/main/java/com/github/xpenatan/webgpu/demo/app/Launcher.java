@@ -12,7 +12,7 @@ public class Launcher {
             demoName = args[0];
         }
         DemoId demoId = DemoFactory.resolveDemoId(demoName);
-        new TeaVMApp(DemoFactory.create(demoId));
+        new TeaVMApp(demoId == DemoId.PLAYING_WITH_BUFFERS ? new WebBuffersDemo() : DemoFactory.create(demoId));
     }
 
     private static String getQueryParameter(String key) {

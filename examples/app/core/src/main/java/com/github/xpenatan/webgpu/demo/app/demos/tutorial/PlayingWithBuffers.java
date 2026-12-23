@@ -5,7 +5,7 @@ import com.github.xpenatan.webgpu.backend.core.WGPUApp;
 import com.github.xpenatan.webgpu.backend.core.graphics.GpuBufferUtils;
 
 public class PlayingWithBuffers extends HelloTriangle {
-    private static final int SIZE = 16;
+    protected static final int SIZE = 16;
     private WGPUBuffer readback;
     private WGPUBufferMapCallbackRegistration callback;
 
@@ -14,10 +14,7 @@ public class PlayingWithBuffers extends HelloTriangle {
         super.create(wgpu);
         var source = GpuBufferUtils.createBuffer(wgpu, SIZE, WGPUBufferUsage.CopyDst.or(WGPUBufferUsage.CopySrc));
         readback = GpuBufferUtils.createBuffer(wgpu, SIZE, WGPUBufferUsage.CopyDst.or(WGPUBufferUsage.MapRead));
-        try(var numbers = wgpu.api.memory().bytes(SIZE)) {
-            for(int i = 0; i < SIZE; i++) numbers.set(i, (byte)i);
-            wgpu.queue.writeBuffer(source, 0, numbers.bytes());
-        }
+        upload(wgpu, source);
 
         var encoder = wgpu.api.createWGPUCommandEncoder();
         wgpu.defer(encoder::dispose);
@@ -42,19 +39,32 @@ public class PlayingWithBuffers extends HelloTriangle {
                 System.err.println("Buffer map failed: " + message);
                 return;
             }
-            try(var bytes = wgpu.api.memory().bytes(SIZE)) {
-                readback.getConstMappedRange(0, bytes.bytes());
-                StringBuilder values = new StringBuilder();
-                for(int i = 0; i < SIZE; i++) {
-                    if(i > 0) values.append(", ");
-                    values.append(bytes.get(i));
-                }
-                System.out.println("bufferData = [" + values + "]");
+            try {
+                verify(wgpu, readback);
             } finally {
                 readback.unmap();
             }
         });
         readback.mapAsync(WGPUMapMode.Read, 0, SIZE, wgpu.mode, callback).dispose();
+    }
+
+    protected void upload(WGPUApp wgpu, WGPUBuffer source) {
+        try(var numbers = wgpu.api.memory().bytes(SIZE)) {
+            for(int i = 0; i < SIZE; i++) numbers.set(i, (byte)i);
+            wgpu.queue.writeBuffer(source, 0, numbers.bytes());
+        }
+    }
+
+    protected void verify(WGPUApp wgpu, WGPUBuffer buffer) {
+        try(var bytes = wgpu.api.memory().bytes(SIZE)) {
+            buffer.getConstMappedRange(0, bytes.bytes());
+            StringBuilder values = new StringBuilder();
+            for(int i = 0; i < SIZE; i++) {
+                if(i > 0) values.append(", ");
+                values.append(bytes.get(i));
+            }
+            System.out.println("bufferData = [" + values + "]");
+        }
     }
 
     @Override

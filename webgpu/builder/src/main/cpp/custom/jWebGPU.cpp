@@ -1,5 +1,44 @@
 #include "jWebGPU.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// Pass the JS view through Wasm as an externref. Emdawn owns the GPU handles.
+// Neither the C++ binding nor the browser helper retains the caller's bytes.
+EM_JS(void, writeBufferView, (WGPUQueue queue, WGPUBuffer buffer, int offset, __externref_t bytes, int position, int size), {
+    WebGPU.getJsObject(queue).writeBuffer(WebGPU.getJsObject(buffer), offset, bytes, position, size);
+});
+
+EM_JS(void, writeTextureView, (WGPUQueue queue, const WGPUTexelCopyTextureInfo* texture, __externref_t bytes,
+        int position, int size, const WGPUTexelCopyBufferLayout* layout, const WGPUExtent3D* extent), {
+    const data = position === 0 && size === bytes.byteLength ? bytes : bytes.subarray(position, position + size);
+    WebGPU.getJsObject(queue).writeTexture(WebGPU.makeTexelCopyTextureInfo(texture), data,
+        WebGPU.makeTexelCopyBufferLayout(layout), WebGPU.makeExtent3D(extent));
+});
+
+// A standalone heap cannot write to a TeaVM address. Transfer the mapped range
+// directly to the caller's view without a second native staging allocation.
+EM_JS(void, copyMappedView, (const void* data, __externref_t bytes, int position, int size), {
+    if (!data) throw new RangeError("Invalid mapped read range");
+    bytes.set(HEAPU8.subarray(data, data + size), position);
+});
+
+extern "C" EMSCRIPTEN_KEEPALIVE void jWebGPUReadMappedView(JGPU::WGPUBuffer* buffer, int offset,
+        __externref_t bytes, int position, int size) {
+    copyMappedView(wgpuBufferGetConstMappedRange(buffer->Get(), offset, size), bytes, position, size);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void jWebGPUWriteBufferView(JGPU::WGPUQueue* queue, JGPU::WGPUBuffer* buffer,
+        int offset, __externref_t bytes, int position, int size) {
+    writeBufferView(queue->Get(), buffer->Get(), offset, bytes, position, size);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void jWebGPUWriteTextureView(JGPU::WGPUQueue* queue, JGPU::WGPUTexelCopyTextureInfo* texture,
+        __externref_t bytes, int position, int size, JGPU::WGPUTexelCopyBufferLayout* layout, JGPU::WGPUExtent3D* extent) {
+    writeTextureView(queue->Get(), &texture->Get(), bytes, position, size, layout->Get(), extent->Get());
+}
+#endif
+
 #if !defined(JWEBGPU_DAWN) && !defined(__EMSCRIPTEN__)
 #include "webgpu/wgpu.h"
 #endif
