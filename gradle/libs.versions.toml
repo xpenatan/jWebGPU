@@ -2,7 +2,6 @@
 jWebGPUGroup = "com.github.xpenatan.jWebGPU"
 jWebGPUName = "jWebGPU"
 jWebGPURelease = "0.3.4"
-jWebGPUSnapshot = "-SNAPSHOT"
 
 javaMain = "17"
 javaWeb = "17"

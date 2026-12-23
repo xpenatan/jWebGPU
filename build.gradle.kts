@@ -3,7 +3,22 @@ plugins {
     alias(libs.plugins.easyPublishing)
 }
 
+val checkoutCommit = providers.exec {
+    workingDir(rootDir)
+    commandLine("git", "rev-parse", "--verify", "HEAD")
+}.standardOutput.asText
+val snapshot = providers.gradleProperty("jWebGPUSnapshot").orElse(
+    providers.environmentVariable("GITHUB_SHA").orElse(checkoutCommit).map { "${it.trim().take(7)}-SNAPSHOT" }
+).get()
+val buildVersion = if (extra["easyPublishing.releaseRequested"] == true) libs.versions.jWebGPURelease.get() else snapshot
+
+tasks.register("printVersion") {
+    doLast { println(buildVersion) }
+}
+
 allprojects {
+    version = buildVersion
+
     repositories {
         mavenLocal {
             content {
@@ -35,7 +50,7 @@ easyPublishing {
 
     groupId.set(libs.versions.jWebGPUGroup)
     releaseVersion.set(libs.versions.jWebGPURelease)
-    snapshotVersion.set(providers.gradleProperty("jWebGPUSnapshot").orElse(libs.versions.jWebGPUSnapshot))
+    snapshotVersion.set(snapshot)
 
     snapshotRepositoryUrl.set("https://central.sonatype.com/repository/maven-snapshots/")
     releaseRepositoryUrl.set("https://central.sonatype.com")

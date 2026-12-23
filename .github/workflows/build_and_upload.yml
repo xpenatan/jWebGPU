@@ -12,6 +12,7 @@ on:
 
 env:
   ORG_GRADLE_PROJECT_useLocalJParser: "false"
+  ORG_GRADLE_PROJECT_easyPublishing.release: ${{ inputs.isRelease }}
   CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
   CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
   SIGNING_KEY: ${{ secrets.PGP_SECRET }}
@@ -172,8 +173,6 @@ jobs:
   build_teavm:
     name: Build TeaVM
     runs-on: ubuntu-latest
-    outputs:
-      snapshot: ${{ steps.version.outputs.snapshot }}
 
     steps:
       - name: Cancel Previous Runs
@@ -189,16 +188,6 @@ jobs:
         with:
           distribution: "zulu"
           java-version: 25
-
-      - name: Set snapshot version
-        if: ${{ !inputs.isRelease }}
-        id: version
-        shell: bash
-        run: |
-          version="${GITHUB_SHA:0:7}-SNAPSHOT"
-          echo "ORG_GRADLE_PROJECT_jWebGPUSnapshot=$version" >> "$GITHUB_ENV"
-          echo "snapshot=$version" >> "$GITHUB_OUTPUT"
-          echo "Snapshot version: $version" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install emscripten
         uses: emscripten-core/setup-emsdk@v16
@@ -221,10 +210,13 @@ jobs:
         if: ${{ !inputs.isRelease }}
         shell: bash
         run: |
+          version="$(./gradlew -q :printVersion)"
+          [[ "$version" =~ ^[0-9a-f]{7}-SNAPSHOT$ ]]
+          echo "Snapshot version: $version" >> "$GITHUB_STEP_SUMMARY"
           for classifier in wasm-standalone wasm-shared; do
             jar="webgpu/bindings/web/build/classifiers/$classifier.jar"
             unzip -p "$jar" META-INF/MANIFEST.MF | sed -z 's/\r//g; s/\n //g' |
-              grep -Fx "JParser-Web-Provider: com.github.xpenatan.jWebGPU:jWebGPU-web:$ORG_GRADLE_PROJECT_jWebGPUSnapshot"
+              grep -Fx "JParser-Web-Provider: com.github.xpenatan.jWebGPU:jWebGPU-web:$version"
           done
 
       - name: Upload natives
@@ -314,10 +306,6 @@ jobs:
         if: ${{ inputs.isRelease }}
         run: |
           git pull origin ${{ github.ref_name }}  # Pulls the latest from the branch
-
-      - name: Use the snapshot version from the TeaVM build
-        if: ${{ inputs.shouldUpload && !inputs.isRelease }}
-        run: echo "ORG_GRADLE_PROJECT_jWebGPUSnapshot=${{ needs.build_teavm.outputs.snapshot }}" >> "$GITHUB_ENV"
 
       - name: Get release version
         if: ${{ inputs.isRelease }}

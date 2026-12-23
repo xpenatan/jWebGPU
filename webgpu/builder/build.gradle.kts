@@ -2,7 +2,6 @@ plugins {
     alias(libs.plugins.jParser)
 }
 
-version = project(":webgpu:core").version
 val emdawn = file("../download/build/dawn-natives-web-emdawnwebgpu").invariantSeparatorsPath
 
 jParser {
