@@ -4,7 +4,7 @@
 [![Maven Central Version](https://img.shields.io/maven-central/v/com.github.xpenatan.jWebGPU/webgpu-core)](https://central.sonatype.com/namespace/com.github.xpenatan.jWebGPU)
 [![Snapshot](https://img.shields.io/badge/snapshot-commit--SNAPSHOT-red)](https://central.sonatype.com/service/rest/repository/browse/maven-snapshots/com/github/xpenatan/jWebGPU/)
 
-Java bindings for WebGPU on desktop (JNI and FFM), Android (JNI) and the browser (TeaVM and WebAssembly).
+Java bindings for WebGPU on desktop (JNI and FFM), Android (JNI) and the browser (TeaVM).
 
 `master` uses jParser 2.0. The [jparser-1.x branch](https://github.com/xpenatan/jWebGPU/tree/jparser-1.x) preserves the previous API and TeaVM C artifacts.
 
@@ -110,13 +110,13 @@ dependencies {
 }
 ```
 
-Use exactly one runtime with the matching Java binding. The standalone factory owns a private heap. Select `wasm-shared` to let jWebGPU host compatible Emscripten side modules. Its position-independent main module provides the Dawn browser imports. On TeaVM Wasm GC, the module attaches to the running game's memory. The binding includes the metadata needed by stock gdx-teavm to find the selected classifier, so the game can use the normal asynchronous initialization without a jParser plugin or custom launcher. A game may have only one such host. Independent standalone libraries can run alongside it.
+Use one runtime per application. The default standalone runtime owns a private heap. Select `wasm-shared` instead to share the application’s memory with compatible Emscripten side modules. Only one module can host them. The binding includes the metadata gdx-teavm needs for asynchronous initialization without a jParser plugin or custom launcher.
 
-The web binding exposes [WGPUWebBuffers](webgpu/base/src/web/java/com/github/xpenatan/webgpu/WGPUWebBuffers.java) for direct `ByteBuffer` uploads and mapped reads. Pass a direct buffer and the number of bytes from its current position. The call leaves the position unchanged. With a shared Wasm GC host these methods pass the original offset to the native binding. JavaScript and standalone builds pass a typed view. GPU transfers and copying a mapped range into the destination still take place. See the [browser examples](examples/README.md).
+The web binding exposes [WGPUWebBuffers](webgpu/base/src/web/java/com/github/xpenatan/webgpu/WGPUWebBuffers.java) for direct `ByteBuffer` uploads and mapped reads. Pass a direct buffer and the number of bytes from its current position. The call leaves the position unchanged. The shared runtime passes the original offset to the native binding. The standalone runtime passes a typed view. GPU transfers and copying a mapped range into the destination still take place. See the [browser examples](examples/README.md).
 
 For a local Gradle composite, substitute `com.github.xpenatan.jWebGPU:webgpu-web` with `:webgpu:bindings:web` inside `includeBuild`. Keep the classifier selectors. The same dependencies work with the local project, and gdx-teavm discovers the selected native resources from the JAR.
 
-The [web example](examples/app/web/build.gradle.kts) combines the binding registration with the application script. Serve the selected distribution over localhost or HTTPS. Both variants use `jWebGPU.js` and `jWebGPU.wasm`. Give each deployment its own versioned directory so caches keep the pair together. The previous `9b63d29-SNAPSHOT` only provides the old `wasm` classifier. The two explicit classifiers require the updated jParser and jWebGPU builds.
+The [web example](examples/app/web/build.gradle.kts) packages the application and its loaders together. Serve the entire distribution over localhost or HTTPS. Give each deployment its own versioned directory to keep cached files together.
 
 ## Moving to jParser 2.0
 

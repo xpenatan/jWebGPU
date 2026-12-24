@@ -6,7 +6,10 @@
     <title>jWebGPU Examples</title>
 </head>
 <body>
-    <script src="@runtime@"></script>
-    <script>@startup@</script>
+    <script src="app.wasm-runtime.js"></script>
+    <script>@loader@</script>
+    <script>
+        jpLoad().then(() => TeaVM.wasmGC.load("app.wasm")).then(app => app.exports.main([]))
+    </script>
 </body>
 </html>

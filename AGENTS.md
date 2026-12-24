@@ -51,7 +51,7 @@ Library modules:
 - `:webgpu:core` - generated Java API layer
 - `:webgpu:bindings:jni` - generated JNI Java runtime, desktop and Android native classifier JARs
 - `:webgpu:bindings:ffm` - generated FFM Java runtime and desktop native packaging
-- `:webgpu:bindings:web` - generated TeaVM Java bindings (`webgpu-web`) and the `wasm` classifier for browser JavaScript/WASM
+- `:webgpu:bindings:web` - generated TeaVM Java bindings (`webgpu-web`) with standalone and shared browser runtimes
 
 Demos live under `examples/app` and `examples/backend` and use local project dependencies. See `examples/README.md` for launch and verification commands. After building Windows JNI WGPU, run `.\gradlew.bat :examples:app:desktop:run --args=studio -Pframes=120` for a bounded smoke test.
 
@@ -60,7 +60,7 @@ Demos live under `examples/app` and `examples/backend` and use local project dep
 - Gradle defaults to the published jParser snapshot in `gradle/libs.versions.toml`. Use `-PuseLocalJParser=true` to opt into `../jParser` and optionally `-PjParserPath=...` to change its path. Keep TeaVM C on `jparser-1.x`.
 - Edit `jWebGPU.idl` and the implementation in `custom/`. Use `JavaName`, `OwnedFactory`, `BindTo`, `Ref` and `Value` as appropriate. Keep buffer hints on the declaration line.
 - Retained callbacks need one registration per request. Transfer results with `takeFrom` before the borrowed callback frame expires. Close registrations outside callbacks. Release native handles before closing owned wrappers.
-- The CMake implementation target consumes downloaded archives. The binding modules write jParser JARs to `webgpu/bindings/<binding>/build/classifiers`. CI collects 16 JNI, 8 FFM and 1 web classifier for publication.
+- The CMake implementation target consumes downloaded archives. The binding modules write jParser JARs to `webgpu/bindings/<binding>/build/classifiers`. CI collects 16 JNI, 8 FFM and 2 web classifiers for publication.
 - Select one backend per application. Verify Java packages and runtime behavior against the matching native build.
 
 ## 6) Build/Run Quick Path

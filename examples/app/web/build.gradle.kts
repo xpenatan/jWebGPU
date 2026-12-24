@@ -23,35 +23,14 @@ teavm {
         targetFileName.set("app.wasm")
         copyRuntime.set(true)
     }
-    js {
-        mainClass.set("com.github.xpenatan.webgpu.demo.app.Launcher")
-        targetFileName.set("app.js")
-        entryPointName.set("launch")
-    }
 }
+
+tasks.named("generateJavaScript") { enabled = false }
+tasks.named("javaScriptDevServer") { enabled = false }
 
 fun webDistribution(name: String, runtime: TaskProvider<Jar>, folder: String) = tasks.register(name) {
-    val startup = layout.buildDirectory.file("generated/teavm/js/app.js")
-    val output = layout.buildDirectory.dir(folder)
-    val html = file("src/main/web/index.html")
-    dependsOn("generateJavaScript", binding, runtime)
-    inputs.files(binding, runtime, startup, html)
-    outputs.dir(output)
-    doLast {
-        val root = output.get().asFile
-        Builder.game(listOf(binding.get().archiveFile.get().asFile))
-            .prepareWeb(listOf(runtime.get().archiveFile.get().asFile), root, startup.get().asFile)
-        root.resolve("index.html").writeText(html.readText().replace("@runtime@", "app.js")
-            .replace("@startup@", "jpLoad().then(() => launch([]))"))
-    }
-}
-
-val webDist = webDistribution("webDist", standalone, "dist")
-val webDistShared = webDistribution("webDistShared", shared, "dist-shared")
-
-fun wasmDistribution(name: String, runtime: TaskProvider<Jar>, folder: String) = tasks.register(name) {
     group = "application"
-    description = "Build the TeaVM Wasm GC demos in $folder."
+    description = "Build the browser demos in $folder."
     val generated = layout.buildDirectory.dir("generated/teavm/wasm-gc")
     dependsOn("generateWasmGC", "copyWasmGCRuntime")
     val output = layout.buildDirectory.dir(folder)
@@ -63,9 +42,7 @@ fun wasmDistribution(name: String, runtime: TaskProvider<Jar>, folder: String) =
         Builder.game(listOf(binding.get().archiveFile.get().asFile))
             .prepareWeb(listOf(runtime.get().archiveFile.get().asFile), root)
         val script = root.resolve("jparser.js")
-        val page = html.readText().replace("@runtime@", "app.wasm-runtime.js")
-            .replace("@startup@", script.readText().replace("</", "<\\/") +
-                "\njpLoad().then(() => TeaVM.wasmGC.load('app.wasm')).then(app => app.exports.main([]))")
+        val page = html.readText().replace("@loader@", script.readText().replace("</", "<\\/"))
         script.delete()
         root.resolve("index.html").writeText(page)
         generated.get().file("app.wasm").asFile.copyTo(root.resolve("app.wasm"))
@@ -73,8 +50,8 @@ fun wasmDistribution(name: String, runtime: TaskProvider<Jar>, folder: String) =
     }
 }
 
-wasmDistribution("webDistWasm", standalone, "dist-wasm")
-wasmDistribution("webDistWasmShared", shared, "dist-wasm-shared")
+val webDist = webDistribution("webDist", standalone, "dist")
+webDistribution("webDistShared", shared, "dist-shared")
 
 tasks.register<Exec>("run") {
     group = "application"
