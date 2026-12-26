@@ -72,10 +72,12 @@ easyPublishing {
 }
 
 // The core is a compile-only API. Each runtime ships its own implementation.
-fun Project.configureWebGpuHelpers() {
+fun Project.configureWebGpuHelpers(binding: String) {
     pluginManager.withPlugin("java") {
         extensions.getByType<SourceSetContainer>().named("main") {
             java.srcDir(rootProject.file("webgpu/base/src/main/java"))
+            java.srcDir(rootProject.file("webgpu/base/src/$binding/java"))
+            if (binding != "web") java.srcDir(rootProject.file("webgpu/base/src/jvm/java"))
         }
         tasks.matching { it.name == "sourcesJar" || it.name == "javadoc" }.configureEach {
             dependsOn(":webgpu:builder:api_generate_sources")
@@ -83,7 +85,7 @@ fun Project.configureWebGpuHelpers() {
     }
 }
 
-project(":webgpu:core").configureWebGpuHelpers()
-project(":webgpu:bindings:jni").configureWebGpuHelpers()
-project(":webgpu:bindings:ffm").configureWebGpuHelpers()
-project(":webgpu:bindings:web").configureWebGpuHelpers()
+project(":webgpu:core").configureWebGpuHelpers("jni")
+project(":webgpu:bindings:jni").configureWebGpuHelpers("jni")
+project(":webgpu:bindings:ffm").configureWebGpuHelpers("ffm")
+project(":webgpu:bindings:web").configureWebGpuHelpers("web")

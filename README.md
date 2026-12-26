@@ -112,7 +112,7 @@ dependencies {
 
 Use one runtime per application. The default standalone runtime owns a private heap. Select `wasm-shared` instead to share the application’s memory with compatible Emscripten side modules. Only one module can host them. The binding includes the metadata gdx-teavm needs for asynchronous initialization without a jParser plugin or custom launcher.
 
-The web binding exposes [WGPUWebBuffers](webgpu/base/src/web/java/com/github/xpenatan/webgpu/WGPUWebBuffers.java) for direct `ByteBuffer` uploads and mapped reads. Pass a direct buffer and the number of bytes from its current position. The call leaves the position unchanged. The shared runtime passes the original offset to the native binding. The standalone runtime passes a typed view. GPU transfers and copying a mapped range into the destination still take place. See the [browser examples](examples/README.md).
+The [direct buffer API](#direct-bytebuffers) uses the original Wasm offset with shared memory and a typed view with standalone memory. Existing browser callers can also use [WGPUWebBuffers](webgpu/base/src/web/java/com/github/xpenatan/webgpu/WGPUWebBuffers.java). See the [browser examples](examples/README.md).
 
 For a local Gradle composite, substitute `com.github.xpenatan.jWebGPU:webgpu-web` with `:webgpu:bindings:web` inside `includeBuild`. Keep the classifier selectors. The same dependencies work with the local project, and gdx-teavm discovers the selected native resources from the JAR.
 
@@ -157,7 +157,7 @@ After loading the backend, pass combined flags directly to the binding with `des
 
 Each enum type shares one temporary `CUSTOM` value across all threads. Consume the result of `or()`, `and()`, or an unknown native value immediately. Save `getValue()` if you need the integer later. Concurrent callers must synchronize the whole operation, including the binding call.
 
-The generated queue writes, encoder immediates and mapped readback accept `NativeBuffer` instead of the old NIO overloads. Offsets and slice lengths are bytes.
+The generated queue writes, encoder immediates and mapped readback accept `NativeBuffer`. Offsets and slice lengths are bytes.
 
 ```java
 try (var data = gpu.memory().ints(4)) {
@@ -167,6 +167,19 @@ try (var data = gpu.memory().ints(4)) {
 ```
 
 Keep the allocation open through each call. After a successful read mapping, pass a writable slice to `buffer.getConstMappedRange(offset, destination)`. Stop using mapped views before unmapping or destroying the buffer.
+
+### Direct ByteBuffers
+
+Use `WGPUBuffers` on JNI, FFM and web when the data already lives in a direct `ByteBuffer`. Each call borrows the requested bytes starting at the current position. It leaves the position and limit unchanged. Keep the backing memory alive and accessible on the calling thread until the call returns.
+
+```java
+WGPUBuffers.writeBuffer(queue, buffer, 0, vertices, vertices.remaining());
+WGPUBuffers.writeTexture(queue, destination, pixels, pixels.remaining(), layout, extent);
+// After mapping the readback buffer successfully
+WGPUBuffers.getConstMappedRange(readback, 0, output, output.remaining());
+```
+
+Uploads accept read-only views. Mapped reads require a writable destination. The binding uses the original memory without an intermediate allocation or copy. WebGPU still transfers the data to the GPU, and a mapped read copies the result into the destination.
 
 ## Building from source
 

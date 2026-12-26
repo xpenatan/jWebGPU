@@ -1,6 +1,14 @@
 add_library(jWebGPU_impl OBJECT jWebGPU.cpp)
 target_include_directories(jWebGPU_impl PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
 
+if(JP_JNI)
+    target_sources(jWebGPU_impl PRIVATE DirectBuffer.cpp)
+    if(NOT ANDROID)
+        find_package(JNI REQUIRED)
+        target_include_directories(jWebGPU_impl PRIVATE ${JNI_INCLUDE_DIRS})
+    endif()
+endif()
+
 # jParser emits global aliases for prefixed types. Give those aliases a
 # distinct spelling in the ABI translation unit to avoid WebGPU's C typedefs.
 file(READ "${JWEBGPU_ROOT}/builder/src/main/cpp/jWebGPU.idl" idl)

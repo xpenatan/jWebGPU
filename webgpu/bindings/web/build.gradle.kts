@@ -11,8 +11,6 @@ java {
     withSourcesJar()
 }
 
-sourceSets.main { java.srcDir(rootProject.file("webgpu/base/src/web/java")) }
-
 dependencies {
     compileOnly(libs.teavmJso)
 }
